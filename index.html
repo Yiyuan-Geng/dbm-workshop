@@ -1,0 +1,3874 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ticket Annotator — L2 DBM MongoDB Investigation</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script>window.react = window.React;</script>
+  <script src="https://unpkg.com/lucide-react@0.263.1/dist/umd/lucide-react.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f6f8fa;
+      color: #1f2328;
+      min-height: 100vh;
+      padding: 32px 16px;
+      box-sizing: border-box;
+    }
+
+    .app { width: 100%; max-width: 1200px; margin: 0 auto; display: flex; flex-direction: row; align-items: flex-start; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 148px; flex-shrink: 0;
+      display: flex; flex-direction: column; gap: 2px;
+      padding: 0 10px 32px 0;
+      position: sticky; top: 32px;
+    }
+    .sidebar-header {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #94a3b8;
+      padding: 2px 12px 10px 12px;
+      white-space: nowrap;
+    }
+    .sidebar-stage {
+      cursor: pointer; display: flex; align-items: center; gap: 8px;
+      padding: 7px 12px; border: none; background: transparent;
+      border-radius: 6px; text-align: left; width: 100%;
+      transition: background 0.12s; border-left: 3px solid transparent;
+    }
+    .sidebar-stage:hover { background: #f1f5f9; }
+    .sidebar-stage.active { background: #eff6ff; border-left-color: #2563eb; }
+    .sidebar-num {
+      width: 22px; height: 22px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 700; flex-shrink: 0;
+      background: #e2e8f0; color: #64748b;
+      transition: background 0.12s, color 0.12s;
+    }
+    .sidebar-stage.active .sidebar-num { background: #2563eb; color: #fff; }
+    .sidebar-label {
+      font-size: 12px; font-weight: 500; color: #64748b; line-height: 1.3;
+      white-space: nowrap;
+    }
+    .sidebar-stage.active .sidebar-label { color: #1d4ed8; font-weight: 600; }
+
+    /* Prep panel */
+    .prep-panel {
+      border: 1.5px solid #8b5cf6; border-radius: 10px;
+      background: #faf5ff; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .prep-panel-title { font-size: 14px; font-weight: 700; color: #5b21b6; }
+    .prep-hint { font-size: 12px; color: #6d28d9; line-height: 1.5; }
+    .prep-block {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .prep-block-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.07em;
+      text-transform: uppercase; color: #7c3aed;
+    }
+    .prep-routing {
+      background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 6px;
+      color: #1f2328; position: relative;
+    }
+    .prep-copy-btn {
+      cursor: pointer; background: #7c3aed; color: #fff;
+      border: none; border-radius: 6px;
+      padding: 5px 14px; font-size: 11px; font-weight: 700;
+      align-self: flex-start; transition: background 0.15s;
+    }
+    .prep-copy-btn:hover { background: #5b21b6; }
+
+    /* Main area */
+    .main {
+      flex: 1; min-width: 0; padding-left: 20px;
+      border-left: 1px solid #e2e8f0;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    /* Stage checklist */
+    .checklist {
+      display: flex; flex-direction: column; gap: 5px;
+      padding: 10px 14px;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+    }
+    .checklist-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; color: #94a3b8; margin-bottom: 2px;
+    }
+    .checklist-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      font-size: 12px; color: #475569; line-height: 1.5;
+    }
+    .checklist-dot {
+      width: 5px; height: 5px; border-radius: 999px;
+      background: #cbd5e1; flex-shrink: 0; margin-top: 6px;
+    }
+    .visual-summary::-webkit-details-marker { display: none; }
+    .visual-chevron { transition: transform 0.2s; }
+    details[open] .visual-chevron { transform: rotate(180deg); }
+    .hint-toggle { margin-top: 0; }
+    .hint-toggle summary {
+      display: flex; align-items: flex-start; gap: 8px;
+      font-size: 12px; color: #475569; line-height: 1.5;
+      list-style: none; cursor: pointer;
+      padding: 2px 0; border-radius: 5px;
+    }
+    .hint-toggle summary::-webkit-details-marker { display: none; }
+    .hint-toggle summary:hover .hint-icon { opacity: 1; }
+    .hint-icon {
+      flex-shrink: 0; margin-left: auto; opacity: 0.35;
+      transition: opacity 0.15s; padding: 2px 4px;
+      border-radius: 4px; margin-top: 2px;
+    }
+    .hint-toggle[open] summary .hint-icon { opacity: 1; color: #6366f1; }
+    .hint-toggle[open] summary .hint-icon svg { stroke: #6366f1; }
+    .hint-visual {
+      margin-top: 5px; padding: 8px 10px;
+      background: #f8fafc; border: 1px solid #e2e8f0;
+      border-left: 3px solid #a5b4fc; border-radius: 0 6px 6px 0;
+    }
+
+    /* Attachments */
+    .attach-section { display: flex; flex-direction: column; gap: 6px; }
+    .attach-section-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; color: #94a3b8;
+    }
+    .attach-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .attach-item {
+      flex: 1; min-width: 220px;
+      border: 1px solid #d0d7de; border-radius: 8px;
+      background: #fff; overflow: hidden;
+    }
+    .attach-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 10px; background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .attach-filename {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 11px; font-weight: 600; color: #1f2328;
+    }
+    .attach-tag {
+      font-size: 9px; font-weight: 700; letter-spacing: 0.05em;
+      text-transform: uppercase; padding: 1px 6px; border-radius: 999px;
+    }
+    .attach-tag-helm  { background: #ede9fe; color: #6d28d9; }
+    .attach-tag-flare { background: #dbeafe; color: #1d4ed8; }
+    .attach-dl-btn {
+      cursor: pointer; background: #1f2328; color: #fff;
+      border: none; border-radius: 4px;
+      padding: 3px 10px; font-size: 10px; font-weight: 700;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+      transition: background 0.12s;
+    }
+    .attach-dl-btn:hover { background: #32383f; }
+    .attach-desc {
+      font-size: 11px; color: #64748b; padding: 8px 10px;
+      line-height: 1.4;
+    }
+    .row { display: flex; flex-direction: row; align-items: center; }
+    .wrap { flex-wrap: wrap; }
+    .spacer { flex: 1; }
+    hr.divider { border: none; border-top: 1px solid #d0d7de; }
+
+    /* Pills */
+    .pill {
+      display: inline-flex; align-items: center;
+      padding: 3px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 500; line-height: 1;
+      white-space: nowrap;
+    }
+    .pill-info    { background: #dbeafe; color: #1d4ed8; }
+    .pill-success { background: #dcfce7; color: #15803d; }
+    .pill-warning { background: #fef9c3; color: #854d0e; }
+    .pill-danger  { background: #fee2e2; color: #b91c1c; }
+    .pill-neutral { background: #f1f5f9; color: #475569; }
+    .pill-purple  { background: #ede9fe; color: #6d28d9; }
+    .pill-teal    { background: #ccfbf1; color: #0f766e; }
+    .pill-indigo  { background: #e0e7ff; color: #3730a3; }
+    .pill-orange  { background: #ffedd5; color: #c2410c; }
+    .pill-pink    { background: #fce7f3; color: #9d174d; }
+
+    .pill-drag { cursor: grab; border-radius: 999px; transition: opacity 0.1s; }
+    .pill-drag:active { cursor: grabbing; }
+    .pill-drag.dragging { opacity: 0.3; }
+
+    /* Buttons */
+    .btn {
+      cursor: pointer; border-radius: 6px; padding: 6px 14px;
+      font-size: 13px; font-weight: 500; border: none;
+      transition: background 0.1s;
+    }
+    .btn-primary { background: #1f2328; color: #fff; }
+    .btn-primary:hover { background: #32383f; }
+    .btn-ghost {
+      background: transparent; color: #475569;
+      border: 1px solid #d0d7de;
+    }
+    .btn-ghost:hover { background: #f1f5f9; }
+
+    /* Paste area */
+    .paste-area {
+      width: 100%; min-height: 140px; resize: vertical;
+      padding: 12px 14px; border-radius: 8px;
+      border: 1.5px solid #d0d7de; background: #fff;
+      font-family: inherit; font-size: 13px; line-height: 1.7;
+      color: #1f2328; outline: none;
+    }
+    .paste-area:focus { border-color: #2563eb; }
+
+    /* Section label */
+    .section-label { font-size: 13px; font-weight: 600; color: #1f2328; }
+
+    /* Message line drop zones */
+    .msg-line {
+      padding: 10px 14px; border-radius: 6px;
+      border: 1.5px solid transparent;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .msg-line.drag-over    { border-color: #2563eb; background: rgba(37,99,235,0.05); }
+    .msg-line.has-info     { background: rgba(37,99,235,0.08); }
+    .msg-line.has-success  { background: rgba(21,128,61,0.10); }
+    .msg-line.has-warning  { background: rgba(133,77,14,0.08); }
+    .msg-line.has-danger   { background: rgba(185,28,28,0.08); }
+    .msg-line.has-neutral  { background: #f1f5f9; }
+    .msg-line.has-purple   { background: rgba(109,40,217,0.07); }
+    .msg-line.has-teal     { background: rgba(15,118,110,0.07); }
+    .msg-line.has-indigo   { background: rgba(55,48,163,0.07); }
+    .msg-line.has-orange   { background: rgba(194,65,12,0.07); }
+    .msg-line.has-pink     { background: rgba(157,23,77,0.07); }
+
+    .text-sm { font-size: 13px; line-height: 1.7; }
+
+    .inline-code {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 11px; background: #f1f5f9;
+      border: 1px solid #e2e8f0; border-radius: 4px;
+      padding: 1px 5px; color: #2563eb;
+    }
+
+    .config-block {
+      margin: 6px 0 2px; padding: 10px 14px;
+      border-radius: 6px; background: #f0f2f5;
+      border: 1px solid #e2e8f0;
+    }
+    .config-row { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; line-height: 1.8; }
+    .config-key { color: #2563eb; font-weight: 600; }
+    .config-val { color: #475569; }
+
+    .tags-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .tag-chip { cursor: pointer; }
+
+    .count-badge {
+      font-size: 11px; color: #6b7280;
+      background: #f1f5f9; border: 1px solid #e2e8f0;
+      border-radius: 999px; padding: 2px 8px;
+    }
+
+    .toggle-btn {
+      cursor: pointer; background: none;
+      border: 1px solid #d0d7de; border-radius: 999px;
+      padding: 3px 10px; font-size: 12px; color: #475569;
+      opacity: 0.7;
+    }
+    .toggle-btn:hover { opacity: 1; }
+
+    /* Mode switcher */
+    .mode-bar {
+      display: flex; align-items: center; gap: 6px;
+      background: #f1f5f9; border-radius: 999px;
+      padding: 3px; width: fit-content;
+    }
+    .mode-btn {
+      cursor: pointer; border: none; border-radius: 999px;
+      padding: 4px 16px; font-size: 12px; font-weight: 600;
+      transition: background 0.15s, color 0.15s;
+      background: transparent; color: #64748b;
+    }
+    .mode-btn.active { background: #1f2328; color: #fff; }
+    .mode-btn:not(.active):hover { background: #e2e8f0; }
+
+    .mode-label {
+      font-size: 11px; font-weight: 500; color: #64748b;
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+
+    /* Tool selector */
+    .tool-bar {
+      display: flex; align-items: center; gap: 4px;
+      background: #f1f5f9; border-radius: 999px;
+      padding: 3px; width: fit-content;
+    }
+    .tool-btn {
+      cursor: pointer; border: none; border-radius: 999px;
+      padding: 3px 12px; font-size: 11px; font-weight: 600;
+      transition: background 0.15s, color 0.15s;
+      background: transparent; color: #64748b;
+    }
+    .tool-btn.active { background: #1f2328; color: #fff; }
+    .tool-btn:not(.active):hover { background: #e2e8f0; }
+    .tool-hint { font-size: 10px; color: #94a3b8; font-style: italic; }
+
+    /* Prompt output panel */
+    .prompt-panel {
+      border: 1.5px solid #2563eb; border-radius: 8px;
+      background: #f8faff; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .prompt-panel-header {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .prompt-panel-title { font-size: 13px; font-weight: 600; color: #1d4ed8; }
+    .prompt-output {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 12px; line-height: 1.7; white-space: pre-wrap;
+      background: #fff; border: 1px solid #dbeafe; border-radius: 6px;
+      padding: 12px 14px; color: #1f2328;
+    }
+
+    /* Stage buttons */
+    .stage-bar {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .stage-btn {
+      cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 8px;
+      font-size: 13px; font-weight: 500;
+      border: 1.5px solid #d0d7de;
+      background: #fff; color: #475569;
+      transition: all 0.15s;
+    }
+    .stage-btn:hover { border-color: #94a3b8; color: #1f2328; background: #f8fafc; }
+    .stage-btn.active {
+      border-color: #1f2328;
+      background: #1f2328;
+      color: #fff;
+    }
+    .stage-num {
+      width: 18px; height: 18px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 700; flex-shrink: 0;
+      background: #e2e8f0; color: #64748b;
+      transition: background 0.15s, color 0.15s;
+    }
+    .stage-btn.active .stage-num { background: rgba(255,255,255,0.2); color: #fff; }
+
+    /* Stage panel */
+    .stage-panel {
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height 0.28s ease, opacity 0.22s ease;
+      opacity: 0;
+    }
+    .stage-panel.open { max-height: 2000px; opacity: 1; }
+
+    .stage-panel-inner {
+      border-radius: 10px;
+      border: 1.5px solid #d0d7de;
+      background: #fff;
+      padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .stage-title {
+      font-size: 14px; font-weight: 700; color: #1f2328;
+    }
+
+    /* Stage prompt block */
+    .stage-prompt-wrap { position: relative; }
+    .stage-prompt {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 11.5px; line-height: 1.7; white-space: pre-wrap;
+      background: #f6f8fa;
+      border: 1px solid #d0d7de;
+      border-radius: 6px; padding: 12px 14px;
+      color: #1f2328;
+    }
+    .stage-copy-btn {
+      position: absolute; top: 8px; right: 8px;
+      cursor: pointer; background: #fff;
+      border: 1px solid #d0d7de; border-radius: 6px;
+      padding: 3px 10px; font-size: 11px; font-weight: 600;
+      color: #475569; transition: background 0.15s;
+    }
+    .stage-copy-btn:hover { background: #f1f5f9; }
+    .prompt-version-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #94a3b8;
+      margin: 10px 0 4px 0;
+    }
+
+    .light-details {
+      margin: 8px 0 4px 0;
+    }
+    .light-summary {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; color: #94a3b8;
+      cursor: pointer;
+      list-style: none;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .light-summary::-webkit-details-marker { display: none; }
+    .light-summary::before {
+      content: "▶"; font-size: 9px; transition: transform 0.15s;
+    }
+    details[open] .light-summary::before { transform: rotate(90deg); }
+    .light-hint { font-weight: 400; color: #cbd5e1; text-transform: none; letter-spacing: 0; }
+
+    /* Pillar header colors */
+    .pillar { font-weight: 700; }
+    .pillar-CONTEXT     { color: #2563eb; }
+    .pillar-INSTRUCTIONS { color: #15803d; }
+    .pillar-REASONING   { color: #c2410c; }
+    .pillar-EXAMPLES     { color: #6d28d9; }
+    .pillar-OUTPUT_FORMAT { color: #0f766e; }
+
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script>"use strict";
+
+function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ownKeys(Object(t), !0).forEach(function (r) { _defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
+function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
+function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
+function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
+function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
+function _createForOfIteratorHelper(r, e) { var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (!t) { if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e && r && "number" == typeof r.length) { t && (r = t); var _n = 0, F = function F() {}; return { s: F, n: function n() { return _n >= r.length ? { done: !0 } : { done: !1, value: r[_n++] }; }, e: function e(r) { throw r; }, f: F }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); } var o, a = !0, u = !1; return { s: function s() { t = t.call(r); }, n: function n() { var r = t.next(); return a = r.done, r; }, e: function e(r) { u = !0, o = r; }, f: function f() { try { a || null == t["return"] || t["return"](); } finally { if (u) throw o; } } }; }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
+var _React = React,
+  useState = _React.useState,
+  useEffect = _React.useEffect,
+  useRef = _React.useRef;
+var Ic = function Ic(_ref) {
+  var n = _ref.n,
+    _ref$size = _ref.size,
+    size = _ref$size === void 0 ? 13 : _ref$size,
+    color = _ref.color,
+    style = _ref.style;
+  var C = LucideReact[n];
+  return C ? /*#__PURE__*/React.createElement(C, {
+    size: size,
+    color: color,
+    style: style,
+    strokeWidth: 1.8
+  }) : null;
+};
+function WorkshopModeVisual() {
+  var widths = [92, 75, 100, 68, 84, 55, 40, 78, 62, 88];
+  var HeatmapPreview = function HeatmapPreview() {
+    var rows = [['S1', '●', '●', '○'], ['S2', '●', '○', '●'], ['U1', '○', '●', '○']];
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'grid',
+        gridTemplateColumns: '18px repeat(3,1fr)',
+        gap: 2
+      }
+    }, rows.map(function (row, i) {
+      return row.map(function (cell, j) {
+        return /*#__PURE__*/React.createElement("div", {
+          key: j,
+          style: {
+            textAlign: 'center',
+            padding: '2px',
+            borderRadius: 2,
+            fontSize: 8,
+            fontWeight: j === 0 ? 700 : 400,
+            background: j === 0 ? 'transparent' : cell === '●' ? '#22c55e' : '#e2e8f0',
+            color: j === 0 ? '#2563eb' : cell === '●' ? '#fff' : '#cbd5e1'
+          }
+        }, cell);
+      });
+    }));
+  };
+  var EvidencePreview = function EvidencePreview() {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 7,
+        fontFamily: 'monospace'
+      }
+    }, [['node-agent.txt', '\u2191HIGH', 'key finding'], ['mongo.yaml', '=MED', 'config noted']].map(function (_ref2, i) {
+      var _ref3 = _slicedToArray(_ref2, 3),
+        a = _ref3[0],
+        t = _ref3[1],
+        h = _ref3[2];
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        style: {
+          display: 'flex',
+          gap: 3,
+          borderBottom: '1px solid #e2e8f0',
+          padding: '2px 0'
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: '#0891b2',
+          width: 38,
+          flexShrink: 0,
+          overflow: 'hidden'
+        }
+      }, a), /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: t.startsWith('↑') ? '#22c55e' : '#f59e0b',
+          width: 30,
+          flexShrink: 0
+        }
+      }, t), /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: '#6b7280'
+        }
+      }, h));
+    }));
+  };
+  var DiffPreview = function DiffPreview() {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 7,
+        fontFamily: 'monospace',
+        lineHeight: 1.8
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        background: '#fef2f2',
+        color: '#dc2626',
+        padding: '1px 4px',
+        borderRadius: 2
+      }
+    }, "- read role \u2192 serverStatus denied"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        background: '#f0fdf4',
+        color: '#16a34a',
+        padding: '1px 4px',
+        borderRadius: 2,
+        marginTop: 2
+      }
+    }, "+ clusterMonitor grants access"));
+  };
+  var TimelinePreview = function TimelinePreview() {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 7,
+        lineHeight: 1.9
+      }
+    }, [['\u2713', 'mongo + agent up', '#22c55e'], ['\u2713', 'grant role', '#22c55e'], ['\u2717', 'read-only \u2192 TypeError', '#ef4444']].map(function (_ref4, i) {
+      var _ref5 = _slicedToArray(_ref4, 3),
+        icon = _ref5[0],
+        label = _ref5[1],
+        c = _ref5[2];
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: c,
+          fontWeight: 700
+        }
+      }, icon), /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: '#6b7280'
+        }
+      }, label));
+    }), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        color: '#ef4444',
+        marginTop: 1,
+        fontSize: 8
+      }
+    }, "REPRODUCED \u2713"));
+  };
+  var SummaryPreview = function SummaryPreview() {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        background: '#fef2f2',
+        border: '1px solid #fca5a5',
+        borderRadius: 3,
+        padding: '2px 5px',
+        fontSize: 7,
+        color: '#dc2626',
+        fontWeight: 600
+      }
+    }, "Root Cause \u2014 missing clusterMonitor role"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        gap: 2
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        background: '#f8fafc',
+        border: '1px solid #e2e8f0',
+        borderRadius: 3,
+        padding: '2px 4px',
+        fontSize: 7,
+        color: '#475569'
+      }
+    }, "Intermittent 1/5 fails"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        background: '#f0fdf4',
+        border: '1px solid #86efac',
+        borderRadius: 3,
+        padding: '2px 4px',
+        fontSize: 7,
+        color: '#15803d'
+      }
+    }, "grant clusterMonitor")));
+  };
+  var stages = [{
+    n: 2,
+    label: 'Surface Evidence',
+    color: '#15803d',
+    bg: '#f0fdf4',
+    border: '#bbf7d0',
+    visual: 'Evidence table',
+    Preview: EvidencePreview
+  }, {
+    n: 3,
+    label: 'Interpretation',
+    color: '#6d28d9',
+    bg: '#faf5ff',
+    border: '#ddd6fe',
+    visual: 'Cause chain',
+    Preview: DiffPreview
+  }, {
+    n: 4,
+    label: 'Reproduction',
+    color: '#c2410c',
+    bg: '#fff7ed',
+    border: '#fed7aa',
+    visual: 'Repro log',
+    Preview: TimelinePreview
+  }, {
+    n: 5,
+    label: 'Escalation',
+    color: '#15803d',
+    bg: '#f0fdf4',
+    border: '#86efac',
+    visual: 'Escalation card',
+    Preview: SummaryPreview
+  }];
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      margin: '14px 0'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 10,
+      alignItems: 'stretch'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0,
+      background: '#f8fafc',
+      border: '1.5px solid #e2e8f0',
+      borderRadius: 9,
+      padding: '10px 12px',
+      fontFamily: 'system-ui'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      fontWeight: 700,
+      color: '#94a3b8',
+      marginBottom: 8,
+      letterSpacing: '0.05em'
+    }
+  }, "WITHOUT ROUTING"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 8,
+      background: '#334155',
+      borderRadius: 2,
+      marginBottom: 5,
+      width: '65%'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 5,
+      background: '#e2e8f0',
+      borderRadius: 2,
+      marginBottom: 3,
+      width: '97%'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 5,
+      background: '#e2e8f0',
+      borderRadius: 2,
+      marginBottom: 3,
+      width: '89%'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 5,
+      background: '#e2e8f0',
+      borderRadius: 2,
+      marginBottom: 6,
+      width: '78%'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 6,
+      background: '#64748b',
+      borderRadius: 2,
+      marginBottom: 4,
+      width: '50%'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 5,
+      background: '#e2e8f0',
+      borderRadius: 2,
+      marginBottom: 3,
+      width: '100%'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 5,
+      background: '#e2e8f0',
+      borderRadius: 2,
+      marginBottom: 3,
+      width: '92%'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 5,
+      background: '#e2e8f0',
+      borderRadius: 2,
+      marginBottom: 6,
+      width: '84%'
+    }
+  }), [[82, 0], [90, 0], [68, 12], [74, 12], [60, 12]].map(function (_ref6, i) {
+    var _ref7 = _slicedToArray(_ref6, 2),
+      w = _ref7[0],
+      ml = _ref7[1];
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 4,
+        marginBottom: 3,
+        marginLeft: ml
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        width: ml ? 2 : 3,
+        height: ml ? 2 : 3,
+        borderRadius: '50%',
+        background: ml ? '#cbd5e1' : '#94a3b8',
+        flexShrink: 0
+      }
+    }), /*#__PURE__*/React.createElement("div", {
+      style: {
+        height: 5,
+        background: '#e2e8f0',
+        borderRadius: 2,
+        width: w + '%'
+      }
+    }));
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: '#1e293b',
+      borderRadius: 4,
+      padding: '5px 7px',
+      margin: '6px 0 4px'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 3,
+      background: '#4ade80',
+      borderRadius: 2,
+      marginBottom: 3,
+      width: '40%',
+      opacity: 0.6
+    }
+  }), [72, 88, 65, 78, 55].map(function (w, i) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      style: {
+        height: 4,
+        background: '#334155',
+        borderRadius: 2,
+        marginBottom: 3,
+        width: w + '%'
+      }
+    });
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 6,
+      background: '#64748b',
+      borderRadius: 2,
+      marginBottom: 4,
+      width: '55%'
+    }
+  }), [95, 87, 76].map(function (w, i) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      style: {
+        height: 5,
+        background: '#e2e8f0',
+        borderRadius: 2,
+        marginBottom: 3,
+        width: w + '%'
+      }
+    });
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      border: '1px solid #e2e8f0',
+      borderRadius: 4,
+      overflow: 'hidden',
+      margin: '5px 0'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: '#f1f5f9',
+      display: 'flex',
+      gap: 0,
+      borderBottom: '1px solid #e2e8f0'
+    }
+  }, [38, 32, 30].map(function (w, i) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      style: {
+        flex: 1,
+        height: 5,
+        background: '#cbd5e1',
+        margin: '4px 6px',
+        borderRadius: 2
+      }
+    });
+  })), [[85, 70, 60], [90, 65, 75], [78, 80, 55]].map(function (row, i) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      style: {
+        display: 'flex',
+        borderBottom: i < 2 ? '1px solid #f1f5f9' : 'none'
+      }
+    }, row.map(function (w, j) {
+      return /*#__PURE__*/React.createElement("div", {
+        key: j,
+        style: {
+          flex: 1,
+          height: 5,
+          background: '#e2e8f0',
+          margin: '3px 6px',
+          borderRadius: 2,
+          width: w + '%'
+        }
+      });
+    }));
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: '#1e293b',
+      borderRadius: 4,
+      padding: '5px 7px',
+      margin: '4px 0'
+    }
+  }, [55, 80, 68, 45].map(function (w, i) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      style: {
+        height: 4,
+        background: '#334155',
+        borderRadius: 2,
+        marginBottom: 3,
+        width: w + '%'
+      }
+    });
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 6,
+      background: '#64748b',
+      borderRadius: 2,
+      marginBottom: 4,
+      width: '45%'
+    }
+  }), [88, 76, 92, 70].map(function (w, i) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      style: {
+        height: 5,
+        background: '#e2e8f0',
+        borderRadius: 2,
+        marginBottom: 3,
+        width: w + '%'
+      }
+    });
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 8,
+      color: '#94a3b8',
+      marginTop: 7,
+      textAlign: 'center',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: '#cbd5e1'
+    }
+  }, "\u2195"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontStyle: 'italic'
+    }
+  }, "keep scrolling\u2026 847 tokens"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 2,
+      flexShrink: 0,
+      padding: '0 2px'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 1,
+      flex: 1,
+      background: '#e2e8f0'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: 2,
+      padding: '6px 0'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 16,
+      color: '#7c3aed'
+    }
+  }, "\u2192"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 7,
+      color: '#a78bfa',
+      fontWeight: 800,
+      letterSpacing: '0.05em',
+      textAlign: 'center',
+      lineHeight: 1.4
+    }
+  }, "WORKSHOP", /*#__PURE__*/React.createElement("br", null), "MODE")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 1,
+      flex: 1,
+      background: '#e2e8f0'
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 5
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      fontWeight: 700,
+      color: '#7c3aed',
+      marginBottom: 1,
+      letterSpacing: '0.05em'
+    }
+  }, "WITH ROUTING \u2014 one visual file per stage"), stages.map(function (s) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: s.n,
+      style: {
+        background: s.bg,
+        border: "1.5px solid ".concat(s.border),
+        borderRadius: 7,
+        padding: '7px 9px'
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        marginBottom: 5
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 9,
+        fontWeight: 700,
+        color: s.color,
+        width: 12,
+        flexShrink: 0
+      }
+    }, s.n), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 9,
+        fontWeight: 700,
+        color: s.color,
+        flex: 1
+      }
+    }, s.label), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 7,
+        fontWeight: 700,
+        color: '#fff',
+        background: s.color,
+        padding: '1px 6px',
+        borderRadius: 3
+      }
+    }, s.visual)), /*#__PURE__*/React.createElement(s.Preview, null));
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 8,
+      color: '#a78bfa',
+      fontStyle: 'italic',
+      textAlign: 'right',
+      marginTop: 1
+    }
+  }, "saved to ~/Desktop/workshop/ \xB7 no chat output"))));
+}
+
+/* ── Investigation framework visual ────────────────────── */
+function InvestigationFrameworkVisual() {
+  var BoardRow = function BoardRow(_ref8) {
+    var trust = _ref8.trust,
+      tc = _ref8.tc,
+      label = _ref8.label,
+      text = _ref8.text;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: 6,
+        marginBottom: 6
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        background: 'rgba(255,255,255,0.85)',
+        borderRadius: 6,
+        padding: '5px 8px',
+        borderLeft: "3px solid ".concat(tc)
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        marginBottom: 2
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 8,
+        fontWeight: 700,
+        background: tc,
+        color: '#fff',
+        padding: '1px 5px',
+        borderRadius: 3,
+        letterSpacing: '0.04em',
+        flexShrink: 0
+      }
+    }, trust), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 10,
+        fontWeight: 700,
+        color: '#374151'
+      }
+    }, label)), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 8,
+        color: '#6b7280',
+        fontStyle: 'italic',
+        lineHeight: 1.4
+      }
+    }, text)));
+  };
+  var TrustStep = function TrustStep(_ref9) {
+    var label = _ref9.label,
+      color = _ref9.color,
+      active = _ref9.active;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        marginBottom: 4
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        width: 8,
+        height: 8,
+        borderRadius: '50%',
+        background: active ? color : '#e2e8f0',
+        flexShrink: 0,
+        border: "1.5px solid ".concat(active ? color : '#cbd5e1')
+      }
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 8,
+        fontWeight: active ? 700 : 400,
+        color: active ? color : '#94a3b8'
+      }
+    }, label));
+  };
+  var ConfBar = function ConfBar(_ref0) {
+    var stage = _ref0.stage,
+      pct = _ref0.pct,
+      note = _ref0.note;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        marginBottom: 4
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 8,
+        color: '#374151',
+        width: 42,
+        flexShrink: 0
+      }
+    }, stage), /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        background: '#dcfce7',
+        borderRadius: 3,
+        height: 7,
+        overflow: 'hidden'
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        width: pct,
+        background: '#16a34a',
+        height: '100%',
+        borderRadius: 3,
+        transition: 'width 0.3s'
+      }
+    })), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 8,
+        fontWeight: 700,
+        color: '#15803d',
+        width: 26,
+        textAlign: 'right'
+      }
+    }, pct));
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      margin: '14px 0'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 10,
+      alignItems: 'stretch'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0,
+      background: '#f8fafc',
+      border: '1.5px solid #e2e8f0',
+      borderRadius: 9,
+      padding: '11px 12px'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      fontWeight: 700,
+      color: '#64748b',
+      marginBottom: 8,
+      letterSpacing: '0.05em'
+    }
+  }, "ELEMENT TYPES"), /*#__PURE__*/React.createElement(BoardRow, {
+    trust: "STATEMENT",
+    tc: "#2563eb",
+    label: "Customer claim",
+    text: "\"Logs missing for my-app since yesterday\""
+  }), /*#__PURE__*/React.createElement(BoardRow, {
+    trust: "EVIDENCE",
+    tc: "#f59e0b",
+    label: "Artifact-backed fact",
+    text: "\"agent.log:42 \u2014 exclude rule matched name:my-app\""
+  }), /*#__PURE__*/React.createElement(BoardRow, {
+    trust: "HYPOTHESIS",
+    tc: "#ef4444",
+    label: "Proposed cause",
+    text: "\"exclude takes precedence over include (\u226430% S1)\""
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      borderTop: '1px solid #e2e8f0',
+      paddingTop: 7,
+      marginTop: 2
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 8,
+      color: '#64748b',
+      fontWeight: 700,
+      marginBottom: 4,
+      letterSpacing: '0.04em'
+    }
+  }, "ARTIFACT NEEDED"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: '#fff',
+      border: '1px solid #ddd6fe',
+      borderRadius: 5,
+      padding: '4px 7px',
+      borderLeft: '3px solid #7c3aed'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 8,
+      color: '#6d28d9',
+      fontStyle: 'italic'
+    }
+  }, "agent log \u2014 confirms or refutes root cause")))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 2,
+      flexShrink: 0,
+      padding: '0 2px'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 1,
+      flex: 1,
+      background: '#e2e8f0'
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: 2,
+      padding: '6px 0'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 16,
+      color: '#15803d'
+    }
+  }, "\u2192"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 7,
+      color: '#16a34a',
+      fontWeight: 800,
+      letterSpacing: '0.05em',
+      textAlign: 'center',
+      lineHeight: 1.4
+    }
+  }, "EVIDENCE", /*#__PURE__*/React.createElement("br", null), "DRIVES IT")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 1,
+      flex: 1,
+      background: '#e2e8f0'
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0,
+      background: '#f0fdf4',
+      border: '1.5px solid #86efac',
+      borderRadius: 9,
+      padding: '11px 12px'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      fontWeight: 700,
+      color: '#15803d',
+      marginBottom: 8,
+      letterSpacing: '0.05em'
+    }
+  }, "TRUST LADDER"), /*#__PURE__*/React.createElement(TrustStep, {
+    label: "Customer Claim",
+    color: "#94a3b8",
+    active: false
+  }), /*#__PURE__*/React.createElement(TrustStep, {
+    label: "Unverified",
+    color: "#94a3b8",
+    active: false
+  }), /*#__PURE__*/React.createElement(TrustStep, {
+    label: "Speculative",
+    color: "#f59e0b",
+    active: true
+  }), /*#__PURE__*/React.createElement(TrustStep, {
+    label: "Low",
+    color: "#f59e0b",
+    active: true
+  }), /*#__PURE__*/React.createElement(TrustStep, {
+    label: "Medium",
+    color: "#22c55e",
+    active: true
+  }), /*#__PURE__*/React.createElement(TrustStep, {
+    label: "High",
+    color: "#16a34a",
+    active: true
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 7,
+      color: '#86efac',
+      marginBottom: 8,
+      fontStyle: 'italic',
+      paddingLeft: 13
+    }
+  }, "upgrade only with a direct artifact quote"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      borderTop: '1px solid #bbf7d0',
+      paddingTop: 7
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 8,
+      color: '#15803d',
+      fontWeight: 700,
+      marginBottom: 4,
+      letterSpacing: '0.04em'
+    }
+  }, "CONFIDENCE PER STAGE"), /*#__PURE__*/React.createElement(ConfBar, {
+    stage: "Step 1",
+    pct: "25%",
+    note: "ticket classified \u2014 artifacts identified"
+  }), /*#__PURE__*/React.createElement(ConfBar, {
+    stage: "Step 2",
+    pct: "55%",
+    note: "evidence surfaced \u2014 capped at 60%"
+  }), /*#__PURE__*/React.createElement(ConfBar, {
+    stage: "Step 3",
+    pct: "90%",
+    note: "cause-and-effect chain confirmed"
+  }), /*#__PURE__*/React.createElement(ConfBar, {
+    stage: "Step 4",
+    pct: "95%",
+    note: "reproduction confirms the fix"
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 7,
+      color: '#86efac',
+      marginTop: 2,
+      fontStyle: 'italic'
+    }
+  }, "only moves when evidence is cited")))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 9,
+      padding: '7px 14px',
+      background: '#eff6ff',
+      border: '1px solid #bfdbfe',
+      borderRadius: 7,
+      textAlign: 'center'
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: '#1d4ed8',
+      fontWeight: 700
+    }
+  }, "The domain changes \xB7 The methodology never does")));
+}
+
+/* ── Visual hint mini-components ───────────────────────── */
+var HV = {
+  // ✗ / ✓ contrast
+  Contrast: function Contrast(_ref1) {
+    var bad = _ref1.bad,
+      good = _ref1.good;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 3,
+        fontFamily: 'monospace',
+        fontSize: 10
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: '#dc2626'
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontWeight: 700
+      }
+    }, "\u2717 "), bad), /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: '#16a34a'
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontWeight: 700
+      }
+    }, "\u2713 "), good));
+  },
+  // mini investigation board rows
+  Board: function Board(_ref10) {
+    var rows = _ref10.rows;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 3
+      }
+    }, rows.map(function (_ref11, i) {
+      var _ref12 = _slicedToArray(_ref11, 4),
+        trust = _ref12[0],
+        tc = _ref12[1],
+        label = _ref12[2],
+        text = _ref12[3];
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        style: {
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 5,
+          background: '#f8fafc',
+          borderRadius: 5,
+          padding: '4px 7px',
+          borderLeft: "3px solid ".concat(tc)
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 8,
+          fontWeight: 700,
+          background: tc,
+          color: '#fff',
+          padding: '1px 4px',
+          borderRadius: 2,
+          flexShrink: 0,
+          marginTop: 1
+        }
+      }, trust), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 9,
+          fontWeight: 600,
+          color: '#374151',
+          flexShrink: 0,
+          width: 68
+        }
+      }, label), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 9,
+          color: '#6b7280',
+          fontStyle: 'italic'
+        }
+      }, text));
+    }));
+  },
+  // confidence bars
+  ConfBars: function ConfBars(_ref13) {
+    var bars = _ref13.bars;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4
+      }
+    }, bars.map(function (_ref14, i) {
+      var _ref15 = _slicedToArray(_ref14, 3),
+        label = _ref15[0],
+        pct = _ref15[1],
+        note = _ref15[2];
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 9,
+          color: '#374151',
+          width: 50,
+          flexShrink: 0
+        }
+      }, label), /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1,
+          background: '#e2e8f0',
+          borderRadius: 3,
+          height: 8,
+          overflow: 'hidden'
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          width: pct + '%',
+          background: '#2563eb',
+          height: '100%',
+          borderRadius: 3
+        }
+      })), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 8,
+          fontWeight: 700,
+          color: '#2563eb',
+          width: 26,
+          textAlign: 'right'
+        }
+      }, pct, "%"), note && /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 8,
+          color: '#94a3b8'
+        }
+      }, note));
+    }));
+  },
+  // artifact map
+  ArtMap: function ArtMap(_ref16) {
+    var rows = _ref16.rows;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 3
+      }
+    }, rows.map(function (_ref17, i) {
+      var _ref18 = _slicedToArray(_ref17, 3),
+        h = _ref18[0],
+        art = _ref18[1],
+        why = _ref18[2];
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        style: {
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 5,
+          fontSize: 9
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontWeight: 700,
+          color: '#6d28d9',
+          width: 20,
+          flexShrink: 0
+        }
+      }, h), /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: '#0891b2',
+          fontFamily: 'monospace',
+          flexShrink: 0,
+          width: 80
+        }
+      }, art), /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: '#94a3b8',
+          fontStyle: 'italic'
+        }
+      }, why));
+    }));
+  },
+  // diff lines
+  Diff: function Diff(_ref19) {
+    var lines = _ref19.lines;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        fontFamily: 'monospace',
+        fontSize: 9
+      }
+    }, lines.map(function (_ref20, i) {
+      var _ref21 = _slicedToArray(_ref20, 2),
+        sign = _ref21[0],
+        text = _ref21[1];
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        style: {
+          background: sign === '-' ? '#fef2f2' : '#f0fdf4',
+          color: sign === '-' ? '#dc2626' : '#16a34a',
+          padding: '2px 6px',
+          borderRadius: 3
+        }
+      }, sign, " ", text);
+    }));
+  },
+  // mini table
+  Table: function Table(_ref22) {
+    var rows = _ref22.rows,
+      cols = _ref22.cols;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 9,
+        fontFamily: 'monospace'
+      }
+    }, cols && /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        gap: 0,
+        borderBottom: '1px solid #e2e8f0',
+        paddingBottom: 2,
+        marginBottom: 3
+      }
+    }, cols.map(function (c, i) {
+      return /*#__PURE__*/React.createElement("span", {
+        key: i,
+        style: {
+          flex: 1,
+          color: '#94a3b8',
+          fontWeight: 700,
+          fontSize: 8
+        }
+      }, c);
+    })), rows.map(function (row, i) {
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        style: {
+          display: 'flex',
+          gap: 0,
+          padding: '2px 0',
+          borderBottom: '1px solid #f1f5f9'
+        }
+      }, row.map(function (cell, j) {
+        return /*#__PURE__*/React.createElement("span", {
+          key: j,
+          style: {
+            flex: 1,
+            color: j === 0 ? '#374151' : '#6b7280'
+          }
+        }, cell);
+      }));
+    }));
+  }
+};
+var STAGE_VISUALS = {
+  triage: {
+    color: '#2563eb',
+    icon: 'SearchCheck',
+    concept: 'Turn the customer message into a structured starting point.',
+    graphic: function graphic() {
+      var C = '#2563eb';
+      return /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: 'flex',
+          alignItems: 'stretch',
+          gap: 0,
+          height: 120
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 4,
+          paddingTop: 6
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1,
+          width: '100%',
+          background: '#f1f5f9',
+          borderRadius: 6,
+          border: '1px solid #e2e8f0',
+          position: 'relative',
+          overflow: 'hidden'
+        }
+      }, [[6, 78], [14, 48], [22, 65], [30, 30], [38, 72], [46, 38], [54, 58], [62, 82], [70, 42], [78, 62]].map(function (_ref23, i) {
+        var _ref24 = _slicedToArray(_ref23, 2),
+          t = _ref24[0],
+          wpct = _ref24[1];
+        return /*#__PURE__*/React.createElement("div", {
+          key: i,
+          style: {
+            position: 'absolute',
+            left: 6,
+            top: t,
+            height: 4,
+            width: "".concat(wpct, "%"),
+            borderRadius: 2,
+            background: '#cbd5e1'
+          }
+        });
+      })), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 7,
+          color: '#94a3b8',
+          fontWeight: 600,
+          letterSpacing: '0.03em'
+        }
+      }, "MESSAGE")), /*#__PURE__*/React.createElement("div", {
+        style: {
+          width: 48,
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }
+      }, /*#__PURE__*/React.createElement("svg", {
+        width: "48",
+        height: "120",
+        viewBox: "0 0 48 120",
+        style: {
+          position: 'absolute',
+          inset: 0
+        }
+      }, /*#__PURE__*/React.createElement("line", {
+        x1: "0",
+        y1: "60",
+        x2: "48",
+        y2: "60",
+        stroke: C,
+        strokeWidth: "1.5",
+        strokeOpacity: "0.3"
+      })), /*#__PURE__*/React.createElement("div", {
+        style: {
+          position: 'relative',
+          zIndex: 1,
+          background: '#eff6ff',
+          border: "2px solid ".concat(C, "60"),
+          borderRadius: '50%',
+          width: 30,
+          height: 30,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }
+      }, /*#__PURE__*/React.createElement(Ic, {
+        n: "BrainCircuit",
+        size: 14,
+        color: C
+      }))), /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1.3,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 0,
+          paddingTop: 6
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 7,
+          color: C,
+          fontWeight: 700,
+          letterSpacing: '0.04em',
+          marginBottom: 4
+        }
+      }, "INVESTIGATION BOARD"), /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: 'grid',
+          gridTemplateColumns: '22px 1fr 34px 44px',
+          gap: 2,
+          marginBottom: 2
+        }
+      }, ['', 'Label', 'Type', 'Artifact'].map(function (h, i) {
+        return /*#__PURE__*/React.createElement("span", {
+          key: i,
+          style: {
+            fontSize: 6.5,
+            color: '#94a3b8',
+            fontWeight: 600,
+            textAlign: i > 1 ? 'center' : 'left'
+          }
+        }, h);
+      })), [{
+        h: 'S1',
+        label: 'TypeError in prod',
+        conf: 0,
+        art: 'ticket msg',
+        cc: '#bfdbfe',
+        tc: '#1d4ed8'
+      }, {
+        h: 'S2',
+        label: 'Works in UAT',
+        conf: 0,
+        art: 'ticket msg',
+        cc: '#fde68a',
+        tc: '#92400e'
+      }, {
+        h: 'U1',
+        label: 'MongoDB role?',
+        conf: 0,
+        art: 'needs check',
+        cc: '#bbf7d0',
+        tc: '#166534'
+      }].map(function (r, i) {
+        return /*#__PURE__*/React.createElement("div", {
+          key: i,
+          style: {
+            display: 'grid',
+            gridTemplateColumns: '22px 1fr 34px 44px',
+            gap: 2,
+            marginBottom: 2,
+            alignItems: 'center'
+          }
+        }, /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontSize: 8,
+            fontWeight: 700,
+            color: C
+          }
+        }, r.h), /*#__PURE__*/React.createElement("div", {
+          style: {
+            background: '#f1f5f9',
+            borderRadius: 3,
+            padding: '2px 5px',
+            fontSize: 7,
+            color: '#334155',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }
+        }, r.label), /*#__PURE__*/React.createElement("div", {
+          style: {
+            background: r.cc,
+            borderRadius: 3,
+            padding: '2px 4px',
+            textAlign: 'center',
+            fontSize: 7,
+            fontWeight: 700,
+            color: r.tc
+          }
+        }, r.conf, "%"), /*#__PURE__*/React.createElement("div", {
+          style: {
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            borderRadius: 3,
+            padding: '2px 4px',
+            fontSize: 6.5,
+            color: '#64748b',
+            textAlign: 'center',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }
+        }, r.art));
+      })));
+    }
+  },
+  investigation: {
+    color: '#15803d',
+    icon: 'Microscope',
+    concept: 'Cast a wide net: surface all evidence from attachments, docs, and source code before interpreting.',
+    graphic: function graphic() {
+      var cards = [
+        {
+          icon: 'FileCode', color: '#15803d', bg: '#f0fdf4', border: '#bbf7d0',
+          source: 'Config', label: 'mongo.yaml',
+          quote: 'username: atlas-readonly-user'
+        },
+        {
+          icon: 'ScrollText', color: '#dc2626', bg: '#fef2f2', border: '#fecaca',
+          source: 'Logs', label: 'logs-of-node-agent.txt',
+          quote: 'Command failed, code: 13, Unauthorized,\ncommandName: serverStatus, databaseName: admin'
+        },
+        {
+          icon: 'BookOpen', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe',
+          source: 'Docs', label: 'MongoDB Atlas DBM setup',
+          quote: 'Custom role needs clusterMonitor on admin'
+        },
+        {
+          icon: 'Code2', color: '#7c3aed', bg: '#faf5ff', border: '#ddd6fe',
+          source: 'Source Code', label: 'integrations-core/mongo',
+          quote: 'None passed to set_metadata()\n\u2192 C extension expects str, receives None\n\u2192 TypeError'
+        }
+      ];
+      return /*#__PURE__*/React.createElement("div", {
+        style: { display: 'flex', flexDirection: 'column', gap: 8 }
+      },
+        /*#__PURE__*/React.createElement("span", {
+          style: { fontSize: 8, color: '#94a3b8', fontWeight: 600, letterSpacing: '0.03em' }
+        }, "4 KEY DISCOVERIES"),
+        cards.map(function (c, i) {
+          return /*#__PURE__*/React.createElement("div", {
+            key: i,
+            style: {
+              display: 'flex', alignItems: 'flex-start', gap: 10,
+              padding: '10px 12px', background: c.bg,
+              border: '1px solid ' + c.border, borderRadius: 8,
+              borderLeft: '3px solid ' + c.color
+            }
+          },
+            /*#__PURE__*/React.createElement("div", {
+              style: {
+                width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
+                background: '#fff', border: '1.5px solid ' + c.color,
+                display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }
+            }, /*#__PURE__*/React.createElement(Ic, { n: c.icon, size: 13, color: c.color })),
+            /*#__PURE__*/React.createElement("div", { style: { flex: 1, minWidth: 0 } },
+              /*#__PURE__*/React.createElement("div", {
+                style: { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }
+              },
+                /*#__PURE__*/React.createElement("span", {
+                  style: { fontSize: 9, fontWeight: 700, color: c.color, textTransform: 'uppercase', letterSpacing: '0.04em' }
+                }, c.source),
+                /*#__PURE__*/React.createElement("span", {
+                  style: { fontSize: 8, color: '#64748b', fontFamily: 'ui-monospace, monospace' }
+                }, c.label)),
+              /*#__PURE__*/React.createElement("div", {
+                style: {
+                  fontSize: 10, color: '#1f2328', fontFamily: 'ui-monospace, monospace',
+                  lineHeight: 1.5, whiteSpace: 'pre-wrap',
+                  background: '#fff', border: '1px solid ' + c.border,
+                  borderRadius: 5, padding: '6px 8px'
+                }
+              }, c.quote)));
+        }),
+        /*#__PURE__*/React.createElement("div", {
+          style: {
+            marginTop: 2, padding: '6px 10px', background: '#f8fafc',
+            border: '1px dashed #cbd5e1', borderRadius: 6,
+            fontSize: 9, color: '#64748b', textAlign: 'center', fontStyle: 'italic'
+          }
+        }, "Four sources, same story \u2014 but no conclusions yet. Step 3 connects the dots.")
+      );
+    }
+  },
+  artefact: {
+    color: '#6d28d9',
+    icon: 'GitMerge',
+    concept: 'Synthesize evidence into a cause-and-effect chain. Root cause + fix + engineering flag.',
+    graphic: function graphic() {
+      var steps = [
+        { label: 'atlas-readonly-user', sub: 'missing clusterMonitor role', icon: 'UserX', color: '#6d28d9', bg: '#faf5ff', border: '#ddd6fe' },
+        { label: 'serverStatus rejected', sub: 'code 13: Unauthorized', icon: 'ShieldAlert', color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+        { label: 'hostname catches error, returns None', sub: 'api.py \u2014 exception swallowed, not re-raised', icon: 'AlertTriangle', color: '#b45309', bg: '#fffbeb', border: '#fde68a', pivot: true },
+        { label: 'None passed to set_metadata()', sub: 'mongo.py:315 \u2192 _refresh_metadata()', icon: 'ArrowDownToLine', color: '#6d28d9', bg: '#faf5ff', border: '#ddd6fe' },
+        { label: 'C extension expects str, receives None', sub: 'to_native_string(None) \u2192 TypeError', icon: 'Flame', color: '#dc2626', bg: '#fef2f2', border: '#fecaca' }
+      ];
+      return /*#__PURE__*/React.createElement("div", {
+        style: { display: 'flex', flexDirection: 'column', gap: 0 }
+      },
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 8, color: '#94a3b8', fontWeight: 600, letterSpacing: '0.03em', marginBottom: 6 }
+        }, "WHY DOES A PERMISSION ERROR BECOME A TYPEERROR?"),
+        steps.map(function (s, i) {
+          var isLast = i === steps.length - 1;
+          return /*#__PURE__*/React.createElement("div", { key: i },
+            /*#__PURE__*/React.createElement("div", {
+              style: {
+                display: 'flex', alignItems: 'center', gap: 8,
+                padding: '8px 10px', background: s.bg,
+                border: (s.pivot ? '2px' : '1px') + ' solid ' + s.border,
+                borderRadius: 8, borderLeft: '3px solid ' + s.color,
+                position: 'relative'
+              }
+            },
+              /*#__PURE__*/React.createElement("div", {
+                style: {
+                  width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
+                  background: '#fff', border: '1.5px solid ' + s.color,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center'
+                }
+              }, /*#__PURE__*/React.createElement(Ic, { n: s.icon, size: 12, color: s.color })),
+              /*#__PURE__*/React.createElement("div", { style: { flex: 1, minWidth: 0 } },
+                /*#__PURE__*/React.createElement("div", {
+                  style: { fontSize: 10, fontWeight: 600, color: s.color }
+                }, s.label),
+                /*#__PURE__*/React.createElement("div", {
+                  style: { fontSize: 8.5, color: '#64748b', fontFamily: 'ui-monospace, monospace', marginTop: 1 }
+                }, s.sub)),
+              s.pivot && /*#__PURE__*/React.createElement("span", {
+                style: {
+                  fontSize: 7, fontWeight: 700, color: '#b45309', background: '#fef3c7',
+                  border: '1px solid #fde68a', borderRadius: 4, padding: '1px 6px',
+                  whiteSpace: 'nowrap'
+                }
+              }, "\u2190 key turning point")),
+            !isLast && /*#__PURE__*/React.createElement("div", {
+              style: {
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                height: 18, color: '#94a3b8', fontSize: 12
+              }
+            }, "\u2193"));
+        }),
+        /*#__PURE__*/React.createElement("div", {
+          style: {
+            marginTop: 8, padding: '6px 10px', background: '#f8fafc',
+            border: '1px dashed #cbd5e1', borderRadius: 6,
+            fontSize: 9, color: '#64748b', textAlign: 'center', fontStyle: 'italic'
+          }
+        }, "The customer only sees the last step. Your job: show the full chain so the fix targets step 1, not step 5.")
+      );
+    }
+  },
+  reproduction: {
+    color: '#c2410c',
+    icon: 'FlaskConical',
+    concept: 'Confirm the finding holds in a controlled environment.',
+    graphic: function graphic() {
+      var C = '#c2410c';
+      var leftRows = [{
+        ic: 'Server',
+        label: 'Environment'
+      }, {
+        ic: 'SlidersHorizontal',
+        label: 'Config'
+      }, {
+        ic: 'Crosshair',
+        label: 'Root Cause'
+      }];
+      return /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: 'flex',
+          alignItems: 'stretch',
+          gap: 0,
+          height: 120
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          paddingTop: 6,
+          paddingBottom: 4
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 7,
+          color: '#94a3b8',
+          fontWeight: 600,
+          letterSpacing: '0.03em',
+          marginBottom: 4
+        }
+      }, "SANDBOX"), leftRows.map(function (r, i) {
+        return /*#__PURE__*/React.createElement("div", {
+          key: i,
+          style: {
+            flex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
+            background: '#fff7ed',
+            border: '1px solid #fed7aa',
+            borderRadius: 5,
+            padding: '0 7px',
+            margin: '2px 0'
+          }
+        }, /*#__PURE__*/React.createElement(Ic, {
+          n: r.ic,
+          size: 10,
+          color: C
+        }), /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontSize: 9,
+            color: '#7c2d12',
+            fontWeight: 500
+          }
+        }, r.label));
+      })), /*#__PURE__*/React.createElement("div", {
+        style: {
+          width: 48,
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }
+      }, /*#__PURE__*/React.createElement("svg", {
+        width: "48",
+        height: "120",
+        viewBox: "0 0 48 120",
+        style: {
+          position: 'absolute',
+          inset: 0
+        }
+      }, /*#__PURE__*/React.createElement("line", {
+        x1: "0",
+        y1: "40",
+        x2: "48",
+        y2: "60",
+        stroke: C,
+        strokeWidth: "1.5",
+        strokeOpacity: "0.4"
+      }), /*#__PURE__*/React.createElement("line", {
+        x1: "0",
+        y1: "60",
+        x2: "48",
+        y2: "60",
+        stroke: C,
+        strokeWidth: "1.5",
+        strokeOpacity: "0.4"
+      }), /*#__PURE__*/React.createElement("line", {
+        x1: "0",
+        y1: "80",
+        x2: "48",
+        y2: "60",
+        stroke: C,
+        strokeWidth: "1.5",
+        strokeOpacity: "0.4"
+      })), /*#__PURE__*/React.createElement("div", {
+        style: {
+          position: 'relative',
+          zIndex: 1,
+          background: '#fff7ed',
+          border: "2px solid ".concat(C, "60"),
+          borderRadius: '50%',
+          width: 30,
+          height: 30,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }
+      }, /*#__PURE__*/React.createElement(Ic, {
+        n: "BrainCircuit",
+        size: 14,
+        color: C
+      }))), /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1.3,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          paddingTop: 6,
+          paddingBottom: 4
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 7,
+          color: C,
+          fontWeight: 700,
+          letterSpacing: '0.04em',
+          marginBottom: 4
+        }
+      }, "RESULTS"), ['env ready', 'config applied', 'run'].map(function (lbl, i) {
+        return /*#__PURE__*/React.createElement("div", {
+          key: i,
+          style: {
+            flex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
+            borderRadius: 5,
+            padding: '0 7px',
+            margin: '2px 0',
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0'
+          }
+        }, /*#__PURE__*/React.createElement(Ic, {
+          n: "CheckCircle2",
+          size: 9,
+          color: "#86efac"
+        }), /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontSize: 8,
+            color: '#64748b'
+          }
+        }, lbl));
+      }), /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 5,
+          background: '#1e293b',
+          borderRadius: 5,
+          padding: '0 7px',
+          height: 26,
+          marginTop: 2,
+          border: '1px solid #334155'
+        }
+      }, /*#__PURE__*/React.createElement(Ic, {
+        n: "Terminal",
+        size: 9,
+        color: "#94a3b8"
+      }), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 7.5,
+          color: '#86efac',
+          fontFamily: 'monospace',
+          flex: 1
+        }
+      }, "[debug] \u2026"), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 7,
+          fontWeight: 700,
+          color: C,
+          flexShrink: 0
+        }
+      }, "REPRODUCED"))));
+    }
+  },
+  escalation: {
+    color: '#0f766e',
+    icon: 'Send',
+    concept: 'Package the full investigation into an actionable handoff.',
+    graphic: function graphic() {
+      var C = '#0f766e';
+      return /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: 'flex',
+          alignItems: 'stretch',
+          gap: 0,
+          height: 120
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          paddingTop: 6,
+          paddingBottom: 4
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 7,
+          color: '#94a3b8',
+          fontWeight: 600,
+          letterSpacing: '0.03em',
+          marginBottom: 4
+        }
+      }, "STAGES"), [['#2563eb', 'Kickoff'], ['#15803d', 'Surface'], ['#6d28d9', 'Interpret'], ['#c2410c', 'Repro']].map(function (_ref27, i) {
+        var _ref28 = _slicedToArray(_ref27, 2),
+          c = _ref28[0],
+          lbl = _ref28[1];
+        return /*#__PURE__*/React.createElement("div", {
+          key: i,
+          style: {
+            flex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
+            borderRadius: 5,
+            padding: '0 7px',
+            margin: '2px 0',
+            background: "".concat(c, "10"),
+            border: "1px solid ".concat(c, "40")
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          style: {
+            width: 7,
+            height: 7,
+            borderRadius: '50%',
+            background: c,
+            flexShrink: 0
+          }
+        }), /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontSize: 9,
+            color: c,
+            fontWeight: 600
+          }
+        }, lbl));
+      })), /*#__PURE__*/React.createElement("div", {
+        style: {
+          width: 48,
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }
+      }, /*#__PURE__*/React.createElement("svg", {
+        width: "48",
+        height: "120",
+        viewBox: "0 0 48 120",
+        style: {
+          position: 'absolute',
+          inset: 0
+        }
+      }, /*#__PURE__*/React.createElement("line", {
+        x1: "0",
+        y1: "23",
+        x2: "48",
+        y2: "60",
+        stroke: C,
+        strokeWidth: "1",
+        strokeOpacity: "0.4"
+      }), /*#__PURE__*/React.createElement("line", {
+        x1: "0",
+        y1: "42",
+        x2: "48",
+        y2: "60",
+        stroke: C,
+        strokeWidth: "1",
+        strokeOpacity: "0.4"
+      }), /*#__PURE__*/React.createElement("line", {
+        x1: "0",
+        y1: "78",
+        x2: "48",
+        y2: "60",
+        stroke: C,
+        strokeWidth: "1",
+        strokeOpacity: "0.4"
+      }), /*#__PURE__*/React.createElement("line", {
+        x1: "0",
+        y1: "97",
+        x2: "48",
+        y2: "60",
+        stroke: C,
+        strokeWidth: "1",
+        strokeOpacity: "0.4"
+      })), /*#__PURE__*/React.createElement("div", {
+        style: {
+          position: 'relative',
+          zIndex: 1,
+          background: '#f0fdfa',
+          border: "2px solid ".concat(C, "60"),
+          borderRadius: '50%',
+          width: 30,
+          height: 30,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }
+      }, /*#__PURE__*/React.createElement(Ic, {
+        n: "BrainCircuit",
+        size: 14,
+        color: C
+      }))), /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1.3,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          paddingTop: 6,
+          paddingBottom: 4
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 7,
+          color: C,
+          fontWeight: 700,
+          letterSpacing: '0.04em',
+          marginBottom: 2
+        }
+      }, "ESCALATION TICKET"), [{
+        ic: 'AlertCircle',
+        label: 'Unexpected behavior',
+        bg: '#fef2f2',
+        bc: '#fca5a5',
+        ic_c: '#dc2626'
+      }, {
+        ic: 'FileCode',
+        label: 'Evidence + artifacts',
+        bg: '#f8fafc',
+        bc: '#e2e8f0',
+        ic_c: '#64748b'
+      }, {
+        ic: 'ClipboardList',
+        label: 'Investigation scope',
+        bg: '#f8fafc',
+        bc: '#e2e8f0',
+        ic_c: '#64748b'
+      }, {
+        ic: 'Wrench',
+        label: 'Workaround',
+        bg: '#f0fdfa',
+        bc: '#99f6e4',
+        ic_c: C
+      }, {
+        ic: 'TrendingUp',
+        label: 'Impact & urgency',
+        bg: '#fff7ed',
+        bc: '#fdba74',
+        ic_c: '#ea580c'
+      }, {
+        ic: 'HelpCircle',
+        label: 'Engineering ask',
+        bg: '#f0f9ff',
+        bc: '#7dd3fc',
+        ic_c: '#0284c7'
+      }].map(function (f, i) {
+        return /*#__PURE__*/React.createElement("div", {
+          key: i,
+          style: {
+            flex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
+            borderRadius: 5,
+            padding: '0 6px',
+            margin: '1px 0',
+            background: f.bg,
+            border: "1px solid ".concat(f.bc)
+          }
+        }, /*#__PURE__*/React.createElement(Ic, {
+          n: f.ic,
+          size: 9,
+          color: f.ic_c
+        }), /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontSize: 7.5,
+            color: '#334155',
+            flex: 1,
+            fontWeight: i === 0 ? 600 : 400
+          }
+        }, f.label));
+      })));
+    }
+  }
+};
+var STAGE_VISUAL_HINTS = {
+  triage: [],
+  investigation: [],
+  artefact: [],
+  reproduction: [],
+  escalation: []
+};
+
+/* ── Stage definitions ─────────────────────────────────── */
+var L2_STAGES = [{
+  id: "triage",
+  label: "Kickoff",
+  alias: ";p_s_1",
+  color: "#2563eb",
+  bg: "#eff6ff",
+  border: "#bfdbfe",
+  goal: "Read the customer\u2019s issue. After reading, we might have a few initial thoughts:",
+  steps: ["Missing permission \u2014 the MongoDB user may lack the required role", "Bug or version incompatibility \u2014 a defect or breaking change in the integration", "Infrastructure issue \u2014 network, Private Link, or cluster connectivity problem"],
+  promptLight: null,
+  prompt: null
+}, {
+  id: "investigation",
+  label: "Surface Evidence",
+  alias: ";p_s_2",
+  color: "#15803d",
+  bg: "#f0fdf4",
+  border: "#bbf7d0",
+  goal: "Cast a wide net: surface ALL relevant evidence from the attachments AND external sources (docs, integrations source code). Cite sources for every piece. Do not interpret yet \u2014 Step 3 will synthesize.",
+  steps: [],
+  promptLight: "<context>\nYou are a TSE2 investigating a DBM MongoDB ticket. Customer reports a Python TypeError in prod that doesn\u2019t appear in UAT.\n\nYour job at this step: surface all relevant evidence. Don\u2019t interpret yet.\n\nYou can find the attachments in the ./Attachements/ folder.\n</context>\n\n<instructions>\nA) ATTACHMENTS \u2014 check these sources:\n   1. [what file? what to look for?]\n   2. [what file? what to look for?]\n   3. [what file? what to look for?]\n   4. [what file? what to look for?]\n   [any cross-references between files?]\n\nB) PUBLIC DOCS\n   [which doc page? what to find?]\n\nC) SOURCE CODE\n   [which repo / file? what to find?]\n</instructions>\n\n<example>\n[what does a good evidence entry look like?]\n</example>\n\n<reasoning>\nCollect everything first. Don\u2019t interpret — Step 3 will synthesize.\n</reasoning>\n\n<output_format>\n=== A: ATTACHMENTS === (source + quote per file)\n=== B: PUBLIC DOCS === (URL + key info)\n=== C: SOURCE CODE === (URL + key info)\n</output_format>",
+  prompt: "<context>\nYou are a TSE2 investigating a DBM MongoDB ticket. Customer reports a Python TypeError in prod that doesn\u2019t appear in UAT.\n\nYour job at this step: surface all relevant evidence in one pass \u2014 from the attachments AND from external sources (docs, integrations source code). Don\u2019t interpret yet. Just bring everything we\u2019ll need to the table, with sources cited.\n\nYou have access to:\n- ./Attachements/ (cluster agent flare + node agent flare)\n- Public web fetch (Datadog docs, GitHub repos)\n</context>\n\n<instructions>\nSurface evidence from each of these sources. For each piece, cite the source path or URL. Do not invent references; if a source returns nothing, say \"no results.\"\n\nA) FROM THE ATTACHMENTS\n   1. Open ./Attachements/aks-systemnp-26139247-vmss000005/etc/confd/mongo.yaml.\n      Quote the username, authSource, and dbm settings.\n   2. Open ./Attachements/aks-systemnp-26139247-vmss000005/cluster-checks-metadata.json.\n      Quote the mongo entry and confirm dispatch status \u2014 note WHICH node the cluster check is dispatched to.\n   3. Open ./Attachements/logs-of-node-agent.txt \u2014 this is a live tail the customer captured. Quote the FULL block surrounding the TypeError \u2014 including the \"Unable to get hostname / not authorized on admin to execute command { serverStatus: 1 }\" line and the full Python traceback.\n\nB) FROM PUBLIC DOCS\n   Fetch https://docs.datadoghq.com/database_monitoring/setup_mongodb/mongodbatlas/.\n   Identify the MongoDB role required for DBM and the specific admin commands DBM needs.\n\nC) FROM INTEGRATIONS-CORE\n   Fetch github.com/DataDog/integrations-core/tree/master/mongo/datadog_checks/mongo/.\n   Locate the _resolved_hostname property and the api.py serverStatus call path. Quote what each returns on failure.\n\nD) CUSTOMER CONTEXT (optional, via SupportDog MCP if available)\n   Look up the customer\u2019s org details: tier, products enabled, recent flares. Brief context only.\n</instructions>\n\n<example>\nGood evidence entry:\n- Source: ./Attachements/logs-of-node-agent.txt\n- Quote: \"(api.py:254) | Unable to get hostname: not authorized on admin to execute command { serverStatus: 1, ... }, 'code': 13, 'codeName': 'Unauthorized'\"\n\nBad: \"There's an authorization error in the log.\" (no quote, no source)\n</example>\n\n<reasoning>\nIf we don\u2019t put this, Claude will skip ahead to diagnosis and cherry-pick only the evidence that fits its conclusion \u2014 but we don\u2019t want Claude to do that, so we put the reasoning like: \"Cast a wide net. The goal isn\u2019t to diagnose yet \u2014 it\u2019s to surface every piece of evidence we might need. Step 3 will synthesize. If a source can\u2019t be reached, say so explicitly. Do not fabricate.\"\n</reasoning>\n\n<output_format>\n=== A: ATTACHMENTS ===\n1. mongo.yaml:\n   Source: <path>\n   Quote: <text>\n\n2. cluster-checks-metadata.json:\n   Source: <path>\n   Quote: <text>\n\n3. logs-of-node-agent.txt:\n   Source: <path>\n   Quotes (5 lines): <text>\n\n=== B: PUBLIC DOCS ===\n- Source URL: <link>\n- Required role: <role name>\n- Required admin commands: <list>\n\n=== C: INTEGRATIONS-CORE SOURCE ===\n- Source URL: <link>\n- _resolved_hostname behavior: <quoted code or description>\n- Failure mode: <description>\n\n=== D: CUSTOMER CONTEXT ===\n- <tier, products, recent activity>\n</output_format>"
+}, {
+  id: "artefact",
+  label: "Interpretation",
+  alias: ";p_s_3",
+  color: "#6d28d9",
+  bg: "#faf5ff",
+  border: "#ddd6fe",
+  goal: "Feed evidence from Step 2 into a diagnosis. Understand and explain the root cause. Propose an actionable fix for the customer.",
+  steps: [],
+  promptLight: "<context>\n[paste your Step 2 evidence here]\n</context>\n\n<instructions>\n1. WHY \u2014 [why did this happen?]\n2. WHAT \u2014 [what is the error chain?]\n3. HOW \u2014 [how to fix, with clear steps?]\n</instructions>\n\n<example>\ngood: step1 [Evidence: source] \u2192 step2 [Evidence: source] \u2192 step3 [Evidence: source]\nbad: \"root cause is X, fix is Y\" (no chain, no evidence cited)\n</example>\n\n<reasoning>\nGive the cause-and-effect chain, must cite the evidence that supports it.\n\nFor the fix proposal: should be customer-actionable today, not \"just fix this\".\n</reasoning>\n\n<output_format>\n=== WHY (root cause) ===\n=== WHAT (error chain) ===\n=== HOW (fix steps) ===\n</output_format>",
+  prompt: "<context>\nStep 2 surfaced evidence from multiple sources:\n- Customer\u2019s mongo.yaml shows username: atlas-readonly-user with dbm: true and authSource: admin\n- logs-of-node-agent.txt shows \"Unable to get hostname: not authorized on admin to execute command { serverStatus: 1 }\" with MongoDB error code 13 (this is a live tail | grep from the affected node, not from the rotated agent.log in the flare)\n- Public docs say DBM Mongo requires clusterMonitor role on admin\n- integrations-core source shows _resolved_hostname returns None when serverStatus fails, which then propagates through set_metadata to a C binding that raises TypeError\n\nWe have all the pieces. Your job at this step: synthesize them into a diagnosis.\n</context>\n\n<instructions>\n1. Map the chain of cause and effect. Start from the MongoDB IAM state (what role does the user actually have?) and trace through to the visible symptom (the TypeError the customer pasted). Cite each step with the evidence Step 2 surfaced.\n\n2. State the root cause in one sentence.\n\n3. Identify what\u2019s MISSING vs. what\u2019s EXPECTED:\n   - The user\u2019s role vs. what the docs require\n   - The integration\u2019s None handling vs. what would be defensive\n\n4. Propose a fix the customer can apply today. Be specific about the command or Atlas console steps.\n\n5. Note any secondary issue worth flagging for engineering (the integration silently masking a permission error as TypeError is a real defect).\n</instructions>\n\n<example>\nGood cause-and-effect chain:\n1. Customer\u2019s atlas-readonly-user has only read role on admin\n   (inferred \u2014 the docs require clusterMonitor which they don\u2019t have)\n2. \u2192 DBM mongo check calls serverStatus on admin\n3. \u2192 MongoDB returns error code 13 (Unauthorized)\n   [Evidence: logs-of-node-agent.txt \"not authorized on admin to execute serverStatus\"]\n4. \u2192 _resolved_hostname catches the OperationFailure and returns None\n   [Evidence: api.py:254 source in integrations-core mongo check]\n5. \u2192 set_metadata(\u2018resolved_hostname\u2019, None) is called\n6. \u2192 C binding to_native_string(None) fails with TypeError\n   [Evidence: stack trace at core.py:63 \u2192 mongo.py:315]\n7. \u2192 Customer sees only the TypeError; the real cause is 4 layers up.\n\nBad: \"There\u2019s an Unauthorized error and a TypeError.\" (no chain, no diagnosis)\n</example>\n\n<reasoning>\nIf we don\u2019t put this, Claude will jump to a one-line root cause without showing its work \u2014 but we don\u2019t want Claude to do that, so we put the reasoning like: \"Every link in the cause-and-effect chain must cite the evidence that supports it. If a link is a hypothesis, label it as such and note what additional evidence would confirm. For the fix: should be customer-actionable today, not \u2018file a ticket with us.\u2019\"\n</reasoning>\n\n<output_format>\n=== CAUSE-AND-EFFECT CHAIN ===\n[Numbered chain, each step citing its evidence]\n\n=== ROOT CAUSE (one sentence) ===\n<sentence>\n\n=== PROPOSED FIX (customer-actionable) ===\n<specific steps>\n\n=== SECONDARY ISSUE (engineering flag) ===\n<description, or \"none\">\n</output_format>"
+}, {
+  id: "reproduction",
+  label: "Reproduction",
+  alias: ";p_s_4",
+  color: "#c2410c",
+  bg: "#fff7ed",
+  border: "#fed7aa",
+  goal: "Reproduce the symptom in a sandbox using the customer's exact configuration. Enable debug logging and confirm the symptom appears in the output.",
+  steps: [],
+  promptLight: "<context>\nYou are a TSE2. Root cause identified in Step 3: missing clusterMonitor permission.\nThis step: reproduce the same error on minikube.\n</context>\n\n<instructions>\n1. Reproduce the issue on minikube, with profile: xxx\n2. You can use the helm method to deploy the agent, and Apply the exact customer configuration \u2014 do not change any setting. including same agent version and MongoDB configuration\n3. Confirm the issue is reproduced\n4. Before deploying anything, show me the deployment files first\n   and ask for my approval\nExplicitly use:\n- Agent version: 7.76.3\n- MongoDB image: mongo:8.0\n</instructions>\n\n<example>\nDeploy MongoDB user with \"read\" role only \u2192 run agent check \u2192 show error: \"not authorized on admin to execute command { serverStatus: 1 }\"\n\nVERDICT: REPRODUCED\n</example>\n\n<reasoning>\nVerify that the configuration matches the customer\u2019s values exactly before each step. Stop and realign if anything differs.\n</reasoning>\n\n<output_format>\nEnvironment plan + step-by-step reproduction log + debug snippet + pass/fail verdict\n</output_format>",
+  prompt: "<context>\nYou are a TSE2 designing a reproduction recipe. Root cause confirmed in Step 3: the MongoDB user lacks the clusterMonitor role required for DBM\u2019s serverStatus call. We want to reproduce the failure AND the fix in one Docker session so the customer can see both states.\n</context>\n\n<instructions>\nProduce a single bash script with three variants:\n\nVARIANT A \u2014 BROKEN: MongoDB user with read role only, DBM mongo check pointed at it.\n  Expected: agent check fails with the exact TypeError + \"not authorized on admin to execute command { serverStatus: 1 }\" error.\n\nVARIANT B \u2014 FIX: grant clusterMonitor to the same user.\n  Expected: agent check succeeds; metadata refreshes cleanly.\n\nVARIANT C \u2014 VERIFICATION: re-run with the same Docker container, no restart needed (or with a brief agent restart if required).\n  Expected: clean check execution, no errors.\n\nEach variant must:\n- Use the public mongo:8.0 image\n- Use the public gcr.io/datadoghq/agent:7.76.3 image (or latest 7.76.x)\n- Run end-to-end in under 5 minutes total\n- Print the mongo check output via datadog-agent check mongo\n</instructions>\n\n<example>\nGood (per variant):\n# VARIANT A \u2014 BROKEN\ndocker network create mongo-dbm-net 2>/dev/null || true\ndocker run -d --name mongo --network mongo-dbm-net -p 27017:27017 mongo:8.0\ndocker exec mongo mongosh --eval '\n  db.getSiblingDB(\"admin\").createUser({\n    user: \"datadog\", pwd: \"workshop-pwd\",\n    roles: [{ role: \"read\", db: \"admin\" }]\n  })\n'\n# ... rest of variant ...\n\nBad: a script without explicit variant labels and expected output comments.\n</example>\n\n<reasoning>\nBefore generating each variant, think through: what\u2019s the MINIMAL MongoDB setup that triggers the bug? (Answer: any user without clusterMonitor.) What\u2019s the minimum agent config to point DBM at it? (Standard mongo.yaml with dbm: true.)\n</reasoning>\n\n<output_format>\nA single executable bash script. Each variant labeled \"# VARIANT X \u2014 STATE NAME\". Include \"# Expected:\" comment after each. Wrap the script in a single shell code block.\n</output_format>"
+}, {
+  id: "escalation",
+  label: "Escalation",
+  alias: ";p_s_5",
+  bonus: false,
+  color: "#0f766e",
+  bg: "#f0fdfa",
+  border: "#99f6e4",
+  goal: "Package all findings for the engineering team: the unexpected behavior (not the root cause), evidence with artifact citations, affected versions, a workaround if available, investigation scope, business impact, and a specific engineering ask. Every claim must have a source.",
+  steps: [],
+  promptLight: "<context>\nWe investigated a DBM MongoDB TypeError ticket. Root cause found in\nStep 3: the customer\u2019s mongo user lacked clusterMonitor on admin,\ncausing serverStatus to fail \u2192 hostname returns None \u2192 TypeError in\nC binding (api.py:254 \u2192 mongo.py:315 \u2192 core.py:63).\nWe proposed: grant clusterMonitor on admin, restart agent.\nCustomer reports back: \"Granted the role, restarted, but still seeing\nthe same TypeError intermittently \u2014 about 1 in 5 check runs.\"\nEscalation needed to integrations-core team.\n</context>\n\n<instructions>\nPrepare the escalation package:\n1. Describe the unexpected behavior in one sentence: what was expected\n   vs. what actually happens.\n2. List all evidence with artifact references (file + line, log quote,\n   or config snippet).\n3. State affected versions \u2014 agent version, integration version,\n   MongoDB version. Note confirmed-working if known.\n4. Propose a workaround the customer can apply today, if one exists.\n5. Summarize what was investigated and ruled out, so engineering does\n   not duplicate work.\n6. State the customer impact \u2014 is this production-blocking, data risk,\n   or degraded experience?\n7. State your specific ask to engineering \u2014 bug confirmation, defensive\n   fix, or documentation update.\n8. Draft the escalation as a JIRA ticket for support-database-monitoring.\n   Do NOT file it. Show the draft for review.\n</instructions>\n\n<example>\nGood: \"Expected: agent check succeeds after granting clusterMonitor.\nActual: TypeError persists intermittently (~1 in 5 runs), suggesting\nhostname resolution fails even with correct permissions.\"\nBad: \"Mongo integration has bugs, please fix.\"\n</example>\n\n<reasoning>\nEvery claim must cite a specific artifact. No unsupported assertions.\nDo not claim a root cause for the intermittent behavior \u2014 describe\nthe observed behavior and leave root cause analysis to engineering.\n</reasoning>\n\n<output_format>\n=== UNEXPECTED BEHAVIOR ===\n=== EVIDENCE TABLE ===\n=== AFFECTED VERSIONS ===\n=== WORKAROUND ===\n=== INVESTIGATION SCOPE (what was ruled out) ===\n=== IMPACT & URGENCY ===\n=== ENGINEERING ASK ===\n=== ESCALATION DRAFT (JIRA ticket \u2014 do not file) ===\n</output_format>",
+  prompt: "<context>\nYou are a TSE2 closing out a ticket. The customer applied our fix (granting clusterMonitor to atlas-readonly-user on the admin database in Atlas). They report back: \"We granted the role, restarted the agent, but we\u2019re still seeing the same TypeError intermittently \u2014 about 1 in 5 check runs still fails the same way.\"\n\nThis is unexpected. The role grant should be sufficient. There\u2019s likely a secondary issue \u2014 either an Atlas IAM propagation lag, a caching issue in the integration, or a different user/role mismatch we missed in Step 3.\n\nEngineering escalation needed: support-database-monitoring team.\n</context>\n\n<instructions>\nDRAFT (do not file) a JIRA ticket for the support-database-monitoring board.\n\nInclude:\n- Summary in one sentence\n- Description sections:\n  * Customer context\n  * What we proposed (grant clusterMonitor)\n  * What the customer reports happened (intermittent failures)\n  * Evidence from the original investigation (the silent None \u2192 TypeError chain at mongo.py:315 \u2192 base.py:1062 \u2192 core.py:63)\n  * Hypothesis for the intermittent behavior\n  * Suggested investigation path for the integrations team\n\nDo NOT file the ticket directly. Show me the draft for review.\n</instructions>\n\n<example>\nGood summary:\n\"DBM Mongo check raises generic TypeError when serverStatus call fails; proposed clusterMonitor role grant resolves it most of the time but intermittent failures suggest the integration should handle None hostname more defensively\"\n\nBad summary:\n\"Mongo integration has bugs\" (no actionable signal for the maintainer)\n</example>\n\n<reasoning>\nAudience: integrations-core maintainer for the mongo check who has never seen this customer. They need:\n- The exact code path that failed (file:line references from Step 3)\n- The customer\u2019s symptom AND the customer\u2019s confirmation that the proposed fix didn\u2019t fully resolve it\n- A specific suggested next step (defensive coding, retry-on-permission-error, or whatever the integration team would actually consider)\n</reasoning>\n\n<output_format>\n=== GITHUB ISSUE (DRAFT \u2014 do not file) ===\nRepo: DataDog/integrations-core\nTitle: <one line>\nBody:\n  ## Customer context\n  ...\n  ## What we proposed\n  ...\n  ## What happened after the fix\n  ...\n  ## Evidence (from original investigation)\n  ...\n  ## Hypothesis for intermittent behavior\n  ...\n  ## Suggested investigation path\n  ...\n</output_format>"
+}];
+
+/* ── Elements ──────────────────────────────────────────── */
+var ELEMENTS = [{
+  id: "statement",
+  label: "Statement",
+  tone: "info"
+}, {
+  id: "evidence",
+  label: "Evidence",
+  tone: "success"
+}, {
+  id: "hypothesis",
+  label: "Hypothesis",
+  tone: "warning"
+}, {
+  id: "missing",
+  label: "Missing Info",
+  tone: "neutral"
+}, {
+  id: "root_cause",
+  label: "Root Cause",
+  tone: "danger"
+}, {
+  id: "next_step",
+  label: "Next Step",
+  tone: "info"
+}];
+var STAGES = L2_STAGES;
+
+/* ── Prompt block generator ────────────────────────────── */
+function lineText(line) {
+  if (line.type === "text") return line.text;
+  if (line.type === "code") return line.rows.join("\n");
+  if (line.type === "intro-code") return line.intro + "\n" + line.rows.join("\n");
+  return "";
+}
+function generatePromptBlock(lines, tags, elements) {
+  var entries = [];
+  var _iterator = _createForOfIteratorHelper(lines),
+    _step;
+  try {
+    for (_iterator.s(); !(_step = _iterator.n()).done;) {
+      var _tags$line$id;
+      var line = _step.value;
+      var lineTags = (_tags$line$id = tags[line.id]) !== null && _tags$line$id !== void 0 ? _tags$line$id : [];
+      var _text = lineText(line);
+      if (lineTags.length === 0) {
+        entries.push({
+          labels: [],
+          text: _text
+        });
+      } else {
+        var _labels = _toConsumableArray(new Set(lineTags.map(function (t) {
+          var el = elements.find(function (e) {
+            return e.id === t.elementId;
+          });
+          return el ? el.label.toUpperCase() : null;
+        }).filter(Boolean)));
+        entries.push({
+          labels: _labels,
+          text: _text
+        });
+      }
+    }
+  } catch (err) {
+    _iterator.e(err);
+  } finally {
+    _iterator.f();
+  }
+  var out = ["## Customer Message (annotated)", ""];
+  for (var _i = 0, _entries = entries; _i < _entries.length; _i++) {
+    var _entries$_i = _entries[_i],
+      labels = _entries$_i.labels,
+      text = _entries$_i.text;
+    if (labels.length === 0) {
+      var indent = " ".repeat("[UNLABELED] ".length);
+      out.push("[UNLABELED] ".concat(text.replace(/\n/g, "\n" + indent)));
+    } else {
+      var tag = labels.join(" / ");
+      var _indent = " ".repeat(tag.length + 3);
+      out.push("[".concat(tag, "] ").concat(text.replace(/\n/g, "\n" + _indent)));
+    }
+  }
+  var allLabels = _toConsumableArray(new Set(entries.flatMap(function (e) {
+    return e.labels;
+  })));
+  out.push("", "---", "Labels used: ".concat(allLabels.join(" · ") || "none"));
+  return out.join("\n");
+}
+
+/* ── Text parser ───────────────────────────────────────── */
+var CONFIG_RE = /^[\w]+\s*:/;
+function parseText(raw) {
+  var paragraphs = raw.split(/\n{2,}/g).map(function (p) {
+    return p.trim();
+  }).filter(Boolean);
+  var lines = [];
+  var id = 0;
+  var _iterator2 = _createForOfIteratorHelper(paragraphs),
+    _step2;
+  try {
+    for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
+      var para = _step2.value;
+      var rows = para.split("\n").map(function (r) {
+        return r.trim();
+      }).filter(Boolean);
+      if (rows.every(function (r) {
+        return CONFIG_RE.test(r);
+      })) {
+        lines.push({
+          id: "l".concat(++id),
+          type: "code",
+          rows: rows
+        });
+      } else if (rows.length > 1 && rows.slice(1).every(function (r) {
+        return CONFIG_RE.test(r);
+      })) {
+        lines.push({
+          id: "l".concat(++id),
+          type: "intro-code",
+          intro: rows[0],
+          rows: rows.slice(1)
+        });
+      } else {
+        lines.push({
+          id: "l".concat(++id),
+          type: "text",
+          text: para.replace(/\n/g, " ")
+        });
+      }
+    }
+  } catch (err) {
+    _iterator2.e(err);
+  } finally {
+    _iterator2.f();
+  }
+  return lines;
+}
+function renderInline(text) {
+  return text.split(/(`[^`]+`)/g).map(function (part, i) {
+    return part.startsWith("`") && part.endsWith("`") ? /*#__PURE__*/React.createElement("code", {
+      key: i,
+      className: "inline-code"
+    }, part.slice(1, -1)) : /*#__PURE__*/React.createElement("span", {
+      key: i
+    }, part);
+  });
+}
+function ConfigRows(_ref29) {
+  var rows = _ref29.rows;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "config-block"
+  }, rows.map(function (row, i) {
+    var ci = row.indexOf(":");
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      className: "config-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "config-key"
+    }, row.slice(0, ci)), /*#__PURE__*/React.createElement("span", {
+      className: "config-val"
+    }, row.slice(ci)));
+  }));
+}
+var _uid = 0;
+var nextUid = function nextUid() {
+  return ++_uid;
+};
+var L2_DEFAULT_TEXT = "We are facing issue with enabling MongoDB DBM in Datadog.\nWe are seeing this error and it was not the case with non-prod env \u2014 seeking your help here to resolve this.\n\nThis issue is only present in production. The same integration config works as expected in non-prod (perf/UAT) environments.\n\nProduct: Database Monitoring (MongoDB Atlas, Azure-hosted, via Private Link)\nAgent version: 7.76.3\nDeployment: AKS (Azure Kubernetes Service) \u2014 DBM dispatched as a cluster check\n\nError:\nFile \".../mongo.py\", line 285, in check \u2014 self._refresh_metadata()\nFile \".../mongo.py\", line 315, in _refresh_metadata \u2014 self.set_metadata(`resolved_hostname`, self._resolved_hostname)\nFile \".../core.py\", line 63, in submit_raw \u2014 datadog_agent.set_check_metadata(self.check_id, to_native_string(name), to_native_string(value))\nTypeError: argument 3 must be str, not None\n\nWe are connecting to MongoDB Atlas on Azure via Private Link.\nThis has never successfully run in production, it works fine in UAT.";
+var DEFAULT_TEXT = L2_DEFAULT_TEXT;
+var PILLARS = ["CONTEXT", "INSTRUCTIONS", "REASONING", "EXAMPLES", "OUTPUT FORMAT"];
+function renderPrompt(text) {
+  return text.split("\n").map(function (line, i, arr) {
+    var m = line.match(/^([A-Z][A-Z ]+):$/);
+    if (m && PILLARS.includes(m[1])) {
+      var cls = m[1].replace(/\s+/g, "_");
+      return /*#__PURE__*/React.createElement("span", {
+        key: i,
+        className: "pillar pillar-".concat(cls)
+      }, line, i < arr.length - 1 ? "\n" : "");
+    }
+    return /*#__PURE__*/React.createElement("span", {
+      key: i
+    }, line, i < arr.length - 1 ? "\n" : "");
+  });
+}
+function getInitialStage() {
+  try {
+    var p = new URLSearchParams(window.location.search).get("stage");
+    if (p && STAGES.find(function (s) {
+      return s.id === p;
+    })) return p;
+  } catch (_) {}
+  return null;
+}
+
+/* ── Stage attachments ─────────────────────────────────── */
+var STAGE_ATTACHMENTS = {
+  investigation: [{
+    id: "cluster-flare",
+    filename: "Cluster Agent Flare",
+    tag: "cluster agent",
+    tagClass: "attach-tag-helm",
+    href: "dbm_mock_ticket/Attachements/cluster-agent-flare.zip",
+    download: "cluster-agent-flare.zip",
+    desc: "Cluster Agent flare (Apr 30) \u2014 shows DBM mongo check dispatched as a cluster check + mongo.yaml config"
+  }, {
+    id: "node-logs",
+    filename: "Node Agent Logs",
+    tag: "node agent",
+    tagClass: "attach-tag-flare",
+    href: "dbm_mock_ticket/Attachements/logs-of-node-agent.txt",
+    download: "logs-of-node-agent.txt",
+    desc: "Filtered tail of the node agent\u2019s agent.log \u2014 the smoking gun. Captured via tail -f | grep mongo/TypeError"
+  }, {
+    id: "node-flare",
+    filename: "Node Agent Flare",
+    tag: "node flare",
+    tagClass: "attach-tag-flare",
+    href: "dbm_mock_ticket/Attachements/aks-systemnp-26139247-vmss000005 2/diagnose.log",
+    download: "node-agent-flare-diagnose.log",
+    desc: "Node Agent flare (May 4) \u2014 node-side state at flare-collection time"
+  }]
+};
+
+/* ── Session-level routing (paste once at start) ──────── */
+var CANVAS_SESSION_ROUTING = "CONTEXT:\nYou are an AI assistant supporting a Datadog TSE L2 AI workshop. The participant is working through a structured investigation workflow: Kickoff (facilitator introduces the ticket) \u2192 Surface Evidence \u2192 Log & Config Interpretation \u2192 Reproduction \u2192 Escalation.\n\nStep 1 (Kickoff) is handled by the facilitator. AI interaction starts at Step 2.\n\nYour role is to render each step's output as a Cursor canvas file \u2014 not to explain or narrate in chat.\n\nINSTRUCTIONS:\nFor every investigation prompt the participant sends, produce a Cursor canvas file at:\n  ~/Desktop/workshop/step-N.canvas.tsx\n(Replace N with the step number.) Do not output any analysis in chat. In chat, reply only with:\n  \"Canvas ready \u2014 open step-N.canvas.tsx\"\n\nApply the following canvas layout for each step:\n- Step 2 (Surface Evidence): Evidence tracker \u2014 columns = [Source, Artifact, Quote, Relevance]. Group by source type (Attachments, Public Docs, Source Code).\n- Step 3 (Log & Config Interpretation): Cause-and-effect chain \u2014 numbered steps tracing from root cause to visible symptom, each citing its evidence. Root cause in one sentence. Proposed fix. Secondary issue for engineering if applicable.\n- Step 4 (Reproduction): Reproduction log \u2014 variants for broken state, fix, and verification. Each with pass/fail status, debug log snippet, VERDICT callout.\n- Step 5 (Escalation): Escalation package \u2014 Unexpected Behavior callout + Affected Versions + Workaround callout side by side, evidence table with artifact citations, Impact & Engineering Ask below.\n\nOUTPUT FORMAT:\nA single self-contained .canvas.tsx file. Rules:\n- No hardcoded hex colors. Use only useHostTheme() tokens.\n- Table rowTone: \"success\" | \"danger\" | \"warning\" | \"info\" | \"neutral\"\n- Pill tone: \"neutral\" | \"added\" | \"deleted\" | \"renamed\" | \"success\" | \"warning\" | \"info\"\n- No box-shadow, no gradients, no emoji as decoration.";
+var HTML_SESSION_ROUTING = "CONTEXT:\nYou are an AI assistant supporting a Datadog TSE L2 AI workshop. The participant is working through a structured investigation workflow: Kickoff (facilitator introduces the ticket) \u2192 Surface Evidence \u2192 Log & Config Interpretation \u2192 Reproduction \u2192 Escalation.\n\nStep 1 (Kickoff) is handled by the facilitator. AI interaction starts at Step 2.\n\nYour role is to render each step's output as a self-contained HTML file \u2014 not to explain or narrate in chat.\n\nINSTRUCTIONS:\nFor every investigation prompt the participant sends, write a single self-contained HTML file to:\n  ~/Desktop/workshop/step-N.html\n(Replace N with the step number.) After writing, run: open ~/Desktop/workshop/step-N.html\nIn chat, reply only with: \"Step N ready \u2014 check Chrome\"\n\nApply the following visual layout for each step:\n- Step 2 (Surface Evidence): Evidence table \u2014 columns = [Source, Artifact, Quote, Relevance]. Grouped by source type.\n- Step 3 (Log & Config Interpretation): Cause-and-effect chain \u2014 numbered steps from root cause to symptom, citing evidence. Root cause box. Proposed fix box. Secondary issue for engineering if applicable.\n- Step 4 (Reproduction): Variants for broken state, fix, and verification. Pass/fail per variant. Debug log snippet. VERDICT in large bold.\n- Step 5 (Escalation): Three side-by-side boxes: Unexpected Behavior (red), Versions (gray), Workaround (green). Evidence table + Impact & Engineering Ask.\n\nOUTPUT FORMAT:\nA single self-contained HTML file with inline CSS only. Rules:\n- No external dependencies\n- Colors: white background, dark text, green = #22c55e, red = #ef4444, amber = #f59e0b, gray = #94a3b8\n- Tables: alternating row shading (#f8fafc), colored left-border per row\n- Font: system-ui, 13px body, bold section headers";
+
+/* ── Pillar prompt renderer ────────────────────────────── */
+var PILLAR_META = {
+  'CONTEXT': {
+    color: '#2563eb',
+    bg: '#eff6ff',
+    border: '#bfdbfe',
+    icon: 'Globe'
+  },
+  'INSTRUCTIONS': {
+    color: '#15803d',
+    bg: '#f0fdf4',
+    border: '#bbf7d0',
+    icon: 'ListChecks'
+  },
+  'EXAMPLES': {
+    color: '#7c3aed',
+    bg: '#faf5ff',
+    border: '#ddd6fe',
+    icon: 'BookOpen'
+  },
+  'REASONING': {
+    color: '#b45309',
+    bg: '#fffbeb',
+    border: '#fde68a',
+    icon: 'Brain'
+  },
+  'OUTPUT FORMAT': {
+    color: '#0f766e',
+    bg: '#f0fdfa',
+    border: '#99f6e4',
+    icon: 'FileOutput'
+  }
+};
+function PillarPrompt(_ref30) {
+  var text = _ref30.text;
+  var HEADERS = Object.keys(PILLAR_META);
+  var headerRe = new RegExp("^(".concat(HEADERS.join('|'), "):"), 'm');
+  var parts = [];
+  var remaining = text;
+  while (remaining.length > 0) {
+    var m = headerRe.exec(remaining);
+    if (!m) {
+      parts.push({
+        header: null,
+        body: remaining
+      });
+      break;
+    }
+    if (m.index > 0) parts.push({
+      header: null,
+      body: remaining.slice(0, m.index)
+    });
+    var header = m[1];
+    var afterHeader = remaining.slice(m.index + m[0].length).trimStart();
+    var next = headerRe.exec(afterHeader);
+    var body = next ? afterHeader.slice(0, next.index) : afterHeader;
+    parts.push({
+      header: header,
+      body: body.trimEnd()
+    });
+    remaining = next ? afterHeader.slice(next.index) : '';
+  }
+  if (parts.every(function (p) {
+    return !p.header;
+  })) {
+    return /*#__PURE__*/React.createElement("pre", {
+      className: "stage-prompt"
+    }, text);
+  }
+  return /*#__PURE__*/React.createElement("pre", {
+    className: "stage-prompt",
+    style: {
+      padding: 0,
+      background: 'transparent',
+      border: 'none'
+    }
+  }, parts.map(function (p, i) {
+    if (!p.header) return p.body ? /*#__PURE__*/React.createElement("span", {
+      key: i
+    }, p.body) : null;
+    var m = PILLAR_META[p.header] || {
+      color: '#64748b',
+      bg: '#f8fafc',
+      border: '#e2e8f0'
+    };
+    return /*#__PURE__*/React.createElement("span", {
+      key: i,
+      style: {
+        display: 'block',
+        borderLeft: "3px solid ".concat(m.border),
+        paddingLeft: 8,
+        marginBottom: 4,
+        background: m.bg,
+        borderRadius: '0 4px 4px 0'
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: m.color,
+        fontWeight: 700
+      }
+    }, p.header, ":"), p.body ? '\n' + p.body : '', '\n');
+  }));
+}
+
+/* ── App ───────────────────────────────────────────────── */
+function App() {
+  var _STAGES$find;
+  var _useState = useState(DEFAULT_TEXT),
+    _useState2 = _slicedToArray(_useState, 2),
+    raw = _useState2[0],
+    setRaw = _useState2[1];
+  var _useState3 = useState(function () {
+      return parseText(DEFAULT_TEXT);
+    }),
+    _useState4 = _slicedToArray(_useState3, 2),
+    lines = _useState4[0],
+    setLines = _useState4[1];
+  var _useState5 = useState(false),
+    _useState6 = _slicedToArray(_useState5, 2),
+    editing = _useState6[0],
+    setEditing = _useState6[1];
+  var _useState7 = useState({}),
+    _useState8 = _slicedToArray(_useState7, 2),
+    tags = _useState8[0],
+    setTags = _useState8[1];
+  var _useState9 = useState(null),
+    _useState0 = _slicedToArray(_useState9, 2),
+    dragging = _useState0[0],
+    setDragging = _useState0[1];
+  var _useState1 = useState(null),
+    _useState10 = _slicedToArray(_useState1, 2),
+    over = _useState10[0],
+    setOver = _useState10[1];
+  var _useState11 = useState(false),
+    _useState12 = _slicedToArray(_useState11, 2),
+    paletteOpen = _useState12[0],
+    setPaletteOpen = _useState12[1];
+  var _useState13 = useState(false),
+    _useState14 = _slicedToArray(_useState13, 2),
+    msgExpanded = _useState14[0],
+    setMsgExpanded = _useState14[1];
+  var _useState15 = useState(null),
+    _useState16 = _slicedToArray(_useState15, 2),
+    promptBlock = _useState16[0],
+    setPromptBlock = _useState16[1];
+  var _useState17 = useState(false),
+    _useState18 = _slicedToArray(_useState17, 2),
+    copied = _useState18[0],
+    setCopied = _useState18[1];
+  var _useState19 = useState(function () {
+      var _getInitialStage;
+      return (_getInitialStage = getInitialStage()) !== null && _getInitialStage !== void 0 ? _getInitialStage : null;
+    }),
+    _useState20 = _slicedToArray(_useState19, 2),
+    activeStage = _useState20[0],
+    setActiveStage = _useState20[1];
+  var _useState21 = useState(null),
+    _useState22 = _slicedToArray(_useState21, 2),
+    copiedStage = _useState22[0],
+    setCopiedStage = _useState22[1];
+  var _useState23 = useState("cursor"),
+    _useState24 = _slicedToArray(_useState23, 2),
+    tool = _useState24[0],
+    setTool = _useState24[1]; // "cursor" | "claude"
+  var _useState25 = useState("technical"),
+    _useState26 = _slicedToArray(_useState25, 2),
+    qTab = _useState26[0],
+    setQTab = _useState26[1];
+  var _useState27 = useState("goal"),
+    _useState28 = _slicedToArray(_useState27, 2),
+    promptTab = _useState28[0],
+    setPromptTab = _useState28[1];
+  var _useState29 = useState({}),
+    _useState30 = _slicedToArray(_useState29, 2),
+    answerOpen = _useState30[0],
+    setAnswerOpen = _useState30[1];
+  var _useStateLightEdits = useState({}),
+    _useStateLightEdits2 = _slicedToArray(_useStateLightEdits, 2),
+    lightEdits = _useStateLightEdits2[0],
+    setLightEdits = _useStateLightEdits2[1];
+  var _useStateLightEditing = useState({}),
+    _useStateLightEditing2 = _slicedToArray(_useStateLightEditing, 2),
+    lightEditing = _useStateLightEditing2[0],
+    setLightEditing = _useStateLightEditing2[1];
+  var _useStateDispatch = useState(false),
+    _useStateDispatch2 = _slicedToArray(_useStateDispatch, 2),
+    dispatchOpen = _useStateDispatch2[0],
+    setDispatchOpen = _useStateDispatch2[1];
+  function getLightText(stage) {
+    return lightEdits[stage.id] !== undefined ? lightEdits[stage.id] : stage.promptLight;
+  }
+  useEffect(function () {
+    setPromptTab("goal");
+    setAnswerOpen({});
+  }, [activeStage]);
+  function toggleStage(id) {
+    setActiveStage(function (prev) {
+      return prev === id ? null : id;
+    });
+  }
+  function buildPromptWithContext(stage, base) {
+    var stageIndex = STAGES.findIndex(function (s) {
+      return s.id === stage.id;
+    });
+    if (stageIndex === 0) {
+      return base + "\n\n---\nCUSTOMER MESSAGE:\n".concat(raw);
+    }
+    return base;
+  }
+  function copyPrompt(stage) {
+    navigator.clipboard.writeText(buildPromptWithContext(stage, stage.prompt)).then(function () {
+      setCopiedStage(stage.id);
+      setTimeout(function () {
+        return setCopiedStage(null);
+      }, 2000);
+    });
+  }
+  function handleGenerate() {
+    setPromptBlock(generatePromptBlock(lines, tags, ELEMENTS)); // eslint-disable-line
+    setCopied(false);
+  }
+  function handleCopyPrompt(text) {
+    navigator.clipboard.writeText(text).then(function () {
+      setCopied(true);
+      setTimeout(function () {
+        return setCopied(false);
+      }, 2000);
+    });
+  }
+  function loadMessage() {
+    setLines(parseText(raw));
+    setTags({});
+    setEditing(false);
+  }
+  function _onDrop(lineId) {
+    if (!dragging) return;
+    setTags(function (prev) {
+      var _prev$lineId;
+      return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, lineId, [].concat(_toConsumableArray((_prev$lineId = prev[lineId]) !== null && _prev$lineId !== void 0 ? _prev$lineId : []), [{
+        uid: nextUid(),
+        elementId: dragging
+      }])));
+    });
+    setDragging(null);
+    setOver(null);
+  }
+  function removeTag(lineId, uid) {
+    setTags(function (prev) {
+      var _prev$lineId2;
+      return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, lineId, ((_prev$lineId2 = prev[lineId]) !== null && _prev$lineId2 !== void 0 ? _prev$lineId2 : []).filter(function (t) {
+        return t.uid !== uid;
+      })));
+    });
+  }
+  var totalTags = Object.values(tags).flat().length;
+  var textLines = lines.filter(function (l) {
+    return l.type === 'text' || l.type === 'intro-code';
+  });
+  var taggedCount = textLines.filter(function (l) {
+    return (tags[l.id] || []).length > 0;
+  }).length;
+  var allLabeled = textLines.length > 0 && taggedCount === textLines.length;
+  var activeStageObj = (_STAGES$find = STAGES.find(function (s) {
+    return s.id === activeStage;
+  })) !== null && _STAGES$find !== void 0 ? _STAGES$find : null;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "app"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "sidebar"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "sidebar-header"
+  }, "L2"), STAGES.map(function (stage, i) {
+    return /*#__PURE__*/React.createElement("button", {
+      key: stage.id,
+      className: "sidebar-stage".concat(activeStage === stage.id ? " active" : ""),
+      onClick: function onClick() {
+        return toggleStage(stage.id);
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sidebar-num",
+      style: stage.bonus ? {
+        background: '#fef9c3',
+        color: '#d97706',
+        fontSize: 10
+      } : {}
+    }, stage.bonus ? '★' : i + 1), /*#__PURE__*/React.createElement("span", {
+      className: "sidebar-label"
+    }, stage.label));
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "main"
+  }, activeStage === null && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: '70vh',
+      textAlign: 'center',
+      gap: 24,
+      padding: '40px 24px'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 56,
+      height: 56,
+      borderRadius: 16,
+      background: 'linear-gradient(135deg,#2563eb,#6d28d9)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      boxShadow: '0 4px 24px #2563eb30'
+    }
+  }, /*#__PURE__*/React.createElement(Ic, {
+    n: "BrainCircuit",
+    size: 28,
+    color: "#fff"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 22,
+      fontWeight: 800,
+      color: '#1f2328',
+      letterSpacing: '-0.02em',
+      marginBottom: 6
+    }
+  }, "L2 AI Investigation Workshop"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      color: '#64748b',
+      maxWidth: 480,
+      lineHeight: 1.65
+    }
+  }, "A 5-step structured investigation framework \u2014 from customer message to escalation package. Use the step prompts to drive your AI session at each step.")), /*#__PURE__*/React.createElement("button", {
+    onClick: function onClick() {
+      return setActiveStage("triage");
+    },
+    style: {
+      background: '#2563eb',
+      color: '#fff',
+      border: 'none',
+      borderRadius: 10,
+      padding: '12px 32px',
+      fontSize: 14,
+      fontWeight: 700,
+      cursor: 'pointer',
+      boxShadow: '0 2px 12px #2563eb40',
+      letterSpacing: '0.01em'
+    },
+    onMouseOver: function onMouseOver(e) {
+      return e.target.style.background = '#1d4ed8';
+    },
+    onMouseOut: function onMouseOut(e) {
+      return e.target.style.background = '#2563eb';
+    }
+  }, "Start Workshop \u2192")), activeStage !== null && (editing ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("textarea", {
+    className: "paste-area",
+    value: raw,
+    onChange: function onChange(e) {
+      return setRaw(e.target.value);
+    },
+    placeholder: "Paste the customer message here\u2026"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "row",
+    style: {
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-primary",
+    onClick: loadMessage
+  }, "Load message"), /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: function onClick() {
+      return setEditing(false);
+    }
+  }, "Cancel"))) : /*#__PURE__*/React.createElement(React.Fragment, null, activeStage === 'triage' ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+    className: "section-label"
+  }, "Customer Message", /*#__PURE__*/React.createElement("span", { style: { marginLeft: 8, fontSize: 11, fontWeight: 500, color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: 4 } }, "MongoDB Atlas Integration")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 10,
+      padding: "14px 16px",
+      background: "#f8fafc",
+      border: "1px solid #e2e8f0",
+      borderRadius: 10,
+      fontSize: 13,
+      lineHeight: 1.7,
+      color: "#1f2328"
+    }
+  }, /*#__PURE__*/React.createElement("p", null, "We are facing issue with enabling MongoDB DBM in Datadog. We are seeing this error and it was not the case with non-prod env \u2014 seeking your help here to resolve this."), /*#__PURE__*/React.createElement("p", null, "This issue is only present in production. The same integration config works as expected in non-prod (perf/UAT) environments."), /*#__PURE__*/React.createElement("div", {
+    style: { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 8, padding: "10px 12px", fontSize: 12, fontFamily: "monospace", lineHeight: 1.5, color: "#374151" }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Product:"), " Database Monitoring (MongoDB Atlas, Azure-hosted, via Private Link)"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Agent version:"), " 7.76.3"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Deployment:"), " AKS (Azure Kubernetes Service) \u2014 DBM dispatched as a cluster check"), /*#__PURE__*/React.createElement("div", { style: { marginTop: 4, paddingTop: 4, borderTop: '1px solid #e2e8f0', color: '#475569' } }, "We are connecting to MongoDB Atlas on Azure via Private Link. This has never successfully run in production, it works fine in UAT.")), /*#__PURE__*/React.createElement("div", {
+    style: { background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "10px 12px", fontSize: 11, fontFamily: "monospace", lineHeight: 1.5, color: "#991b1b", whiteSpace: "pre-wrap" }
+  }, "Error: File \".../mongo.py\", line 285, in check \u2014 self._refresh_metadata()\nFile \".../mongo.py\", line 315, in _refresh_metadata \u2014 self.set_metadata(resolved_hostname, self._resolved_hostname)\nFile \".../core.py\", line 63, in submit_raw \u2014 datadog_agent.set_check_metadata(self.check_id, to_native_string(name), to_native_string(value))\nTypeError: argument 3 must be str, not None"))) :
+  /*#__PURE__*/
+  /* Stages 2–5: collapsed message pill + stage attachments */
+  React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 8,
+      padding: '6px 10px',
+      background: '#f8fafc',
+      border: '1px solid #e2e8f0',
+      borderRadius: 8,
+      marginBottom: 4
+    }
+  }, totalTags > 0 && /*#__PURE__*/React.createElement("span", {
+    className: "count-badge",
+    style: {
+      flexShrink: 0
+    }
+  }, totalTags, " tag", totalTags !== 1 ? 's' : ''), /*#__PURE__*/React.createElement("button", {
+    className: "toggle-btn",
+    style: {
+      flexShrink: 0,
+      fontSize: 10
+    },
+    onClick: function onClick() {
+      return setActiveStage('triage');
+    }
+  }, "View message \u2192")), activeStageObj && STAGE_ATTACHMENTS[activeStageObj.id] && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 4,
+      marginBottom: 4
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "attach-section-label",
+    style: {
+      marginBottom: 6
+    }
+  }, "Attachments"), /*#__PURE__*/React.createElement("div", {
+    className: "attach-row"
+  }, STAGE_ATTACHMENTS[activeStageObj.id].map(function (att) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: att.id,
+      className: "attach-item"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "attach-header"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "attach-filename"
+    }, att.filename), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "attach-tag ".concat(att.tagClass)
+    }, att.tag), /*#__PURE__*/React.createElement("button", {
+      className: "attach-dl-btn",
+      onClick: function onClick() {
+        fetch(att.href).then(function (r) { return r.blob(); }).then(function (blob) {
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = att.download || att.filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        });
+      }
+    }, "\u2193 Download"))), /*#__PURE__*/React.createElement("div", {
+      className: "attach-desc"
+    }, att.desc));
+  })))), activeStageObj && activeStageObj.id === 'investigation' && /*#__PURE__*/React.createElement("div", {
+    style: { margin: '6px 0', padding: '0 2px' }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: function onClick() { setDispatchOpen(function (p) { return !p; }); },
+    style: {
+      background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0',
+      fontSize: 12, color: '#64748b', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 500
+    }
+  }, /*#__PURE__*/React.createElement(Ic, { n: dispatchOpen ? 'ChevronDown' : 'ChevronRight', size: 14, color: '#94a3b8' }),
+    /*#__PURE__*/React.createElement(Ic, { n: 'Network', size: 13, color: '#64748b' }),
+    "How does cluster check dispatch work?"),
+  dispatchOpen && /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: 4, padding: '8px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }
+  }, /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 340 82",
+    style: { width: '100%', maxWidth: 380, height: 'auto', display: 'block' }
+  },
+    /*#__PURE__*/React.createElement("defs", null,
+      /*#__PURE__*/React.createElement("marker", { id: "ga", markerWidth: "6", markerHeight: "4", refX: "6", refY: "2", orient: "auto" },
+        /*#__PURE__*/React.createElement("polygon", { points: "0 0, 6 2, 0 4", fill: "#64748b" }))),
+
+    /*#__PURE__*/React.createElement("rect", { x: 100, y: 0, width: 140, height: 26, rx: 5, fill: "#eff6ff", stroke: "#bfdbfe", strokeWidth: 1.2 }),
+    /*#__PURE__*/React.createElement("text", { x: 170, y: 11, textAnchor: "middle", fontSize: 8.5, fontWeight: 700, fill: "#1e40af" }, "Cluster Agent"),
+    /*#__PURE__*/React.createElement("text", { x: 170, y: 22, textAnchor: "middle", fontSize: 6.5, fill: "#3b82f6" }, "holds check configs \u2022 decides which node runs each check"),
+
+    /*#__PURE__*/React.createElement("line", { x1: 130, y1: 26, x2: 55, y2: 44, stroke: "#64748b", strokeWidth: 1, markerEnd: "url(#ga)" }),
+    /*#__PURE__*/React.createElement("line", { x1: 170, y1: 26, x2: 170, y2: 44, stroke: "#64748b", strokeWidth: 1, markerEnd: "url(#ga)" }),
+    /*#__PURE__*/React.createElement("line", { x1: 210, y1: 26, x2: 285, y2: 44, stroke: "#64748b", strokeWidth: 1, markerEnd: "url(#ga)" }),
+    /*#__PURE__*/React.createElement("text", { x: 170, y: 37, textAnchor: "middle", fontSize: 6, fill: "#94a3b8" }, "dispatches"),
+
+    /*#__PURE__*/React.createElement("rect", { x: 5, y: 46, width: 100, height: 22, rx: 5, fill: "#f8fafc", stroke: "#e2e8f0", strokeWidth: 1 }),
+    /*#__PURE__*/React.createElement("text", { x: 55, y: 60, textAnchor: "middle", fontSize: 7.5, fontWeight: 600, fill: "#64748b" }, "Node Agent"),
+
+    /*#__PURE__*/React.createElement("rect", { x: 120, y: 46, width: 100, height: 22, rx: 5, fill: "#f8fafc", stroke: "#e2e8f0", strokeWidth: 1 }),
+    /*#__PURE__*/React.createElement("text", { x: 170, y: 60, textAnchor: "middle", fontSize: 7.5, fontWeight: 600, fill: "#64748b" }, "Node Agent"),
+
+    /*#__PURE__*/React.createElement("rect", { x: 235, y: 46, width: 100, height: 22, rx: 5, fill: "#f8fafc", stroke: "#e2e8f0", strokeWidth: 1 }),
+    /*#__PURE__*/React.createElement("text", { x: 285, y: 60, textAnchor: "middle", fontSize: 7.5, fontWeight: 600, fill: "#64748b" }, "Node Agent"),
+
+    /*#__PURE__*/React.createElement("text", { x: 170, y: 78, textAnchor: "middle", fontSize: 6.5, fill: "#94a3b8", fontStyle: "italic" },
+      "Only one node runs a given cluster check \u2014 the others don\u2019t have its data")
+  ))), activeStageObj && function () {
+    var stage = activeStageObj;
+    var stageIndex = STAGES.indexOf(stage);
+    var atts = STAGE_ATTACHMENTS[stage.id];
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("hr", {
+      className: "divider"
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "stage-panel-inner"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "stage-title"
+    }, stage.bonus ? "Bonus Stage" : "Stage ".concat(stageIndex + 1), " \u2014 ", stage.label), stage.id !== 'triage' && STAGE_VISUALS[stage.id] && function () {
+      var sv = STAGE_VISUALS[stage.id];
+      return /*#__PURE__*/React.createElement("div", {
+        style: {
+          marginBottom: 14,
+          border: '1px solid #e2e8f0',
+          borderRadius: 10,
+          overflow: 'hidden'
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          background: '#f8fafc',
+          borderBottom: '1px solid #e2e8f0',
+          padding: '8px 12px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          width: 22,
+          height: 22,
+          borderRadius: 6,
+          background: '#2563eb',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0
+        }
+      }, /*#__PURE__*/React.createElement(Ic, {
+        n: sv.icon,
+        size: 11,
+        color: "#fff"
+      })), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 9,
+          fontWeight: 700,
+          letterSpacing: '0.07em',
+          color: '#2563eb',
+          textTransform: 'uppercase',
+          flexShrink: 0
+        }
+      }, "Visual Hint"), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 11,
+          color: '#64748b',
+          lineHeight: 1.3,
+          flex: 1,
+          paddingLeft: 4,
+          borderLeft: '1px solid #e2e8f0'
+        }
+      }, sv.concept)), /*#__PURE__*/React.createElement("div", {
+        style: {
+          padding: '12px 14px',
+          background: '#ffffff'
+        }
+      }, sv.graphic && sv.graphic()));
+    }(), stage.steps && stage.steps.length > 0 && /*#__PURE__*/React.createElement("div", {
+      style: { marginBottom: 8 }
+    }, /*#__PURE__*/React.createElement("button", {
+      onClick: function onClick() {
+        return setAnswerOpen(function (prev) {
+          return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, stage.id + '_hyp', !prev[stage.id + '_hyp']));
+        });
+      },
+      style: {
+        display: 'flex', alignItems: 'center', gap: 6, width: '100%',
+        border: '1px solid #e2e8f0', borderRadius: 8, padding: '7px 12px',
+        background: '#f8fafc', cursor: 'pointer', fontSize: 12,
+        fontWeight: 600, color: '#64748b', transition: 'all 0.15s'
+      }
+    }, /*#__PURE__*/React.createElement(Ic, {
+      n: answerOpen[stage.id + '_hyp'] ? 'ChevronDown' : 'ChevronRight',
+      size: 12
+    }), "Hypothesis"), answerOpen[stage.id + '_hyp'] && /*#__PURE__*/React.createElement("div", {
+      style: { marginTop: 6, padding: '10px 14px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }
+    }, stage.steps.map(function (step, i) {
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        className: "checklist-item",
+        style: { marginBottom: i < stage.steps.length - 1 ? 4 : 0 }
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "checklist-dot"
+      }), /*#__PURE__*/React.createElement("span", null, step));
+    }))), stage.facilitatorOnly && stage.facilitatorNotes && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 12,
+        padding: '14px 16px',
+        background: '#eff6ff',
+        border: '1px solid #bfdbfe',
+        borderRadius: 10,
+        fontSize: 13,
+        lineHeight: 1.6,
+        color: '#1e40af',
+        whiteSpace: 'pre-line'
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: { fontWeight: 700, marginBottom: 6, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em' }
+    }, "Facilitator Notes"), stage.facilitatorNotes), (stage.prompt || stage.promptLight) && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 10
+      }
+    }, /*#__PURE__*/React.createElement("button", {
+      onClick: function onClick() {
+        return setAnswerOpen(function (prev) {
+          return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, stage.id, !prev[stage.id]));
+        });
+      },
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        width: '100%',
+        border: '1px solid #e2e8f0',
+        borderRadius: 8,
+        padding: '7px 12px',
+        background: '#f8fafc',
+        cursor: 'pointer',
+        fontSize: 12,
+        fontWeight: 600,
+        color: '#64748b',
+        transition: 'all 0.15s'
+      }
+    }, /*#__PURE__*/React.createElement(Ic, {
+      n: answerOpen[stage.id] ? 'EyeOff' : 'Eye',
+      size: 12
+    }), answerOpen[stage.id] ? 'Hide answer' : 'Show answer'), answerOpen[stage.id] && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 8,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 10,
+        fontWeight: 700,
+        letterSpacing: '0.07em',
+        textTransform: 'uppercase',
+        color: '#94a3b8',
+        flexShrink: 0
+      }
+    }, "Prompt"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        background: '#f1f5f9',
+        borderRadius: 999,
+        padding: 3,
+        gap: 2
+      }
+    }, [{
+      id: 'goal',
+      label: 'Goal',
+      icon: 'Target'
+    }, {
+      id: 'light',
+      label: 'Light',
+      icon: 'Zap'
+    }, {
+      id: 'complete',
+      label: 'Complete',
+      icon: 'BookOpen'
+    }].map(function (tab) {
+      var active = promptTab === tab.id;
+      return /*#__PURE__*/React.createElement("button", {
+        key: tab.id,
+        onClick: function onClick() {
+          return setPromptTab(tab.id);
+        },
+        style: {
+          border: 'none',
+          borderRadius: 999,
+          padding: '4px 10px',
+          fontSize: 11,
+          fontWeight: 600,
+          cursor: 'pointer',
+          background: active ? '#fff' : 'transparent',
+          color: active ? stage.color : '#94a3b8',
+          boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+          transition: 'all 0.15s',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          whiteSpace: 'nowrap'
+        }
+      }, /*#__PURE__*/React.createElement(Ic, {
+        n: tab.icon,
+        size: 10
+      }), tab.label);
+    }))), promptTab === 'goal' && (stage.id === 'investigation' ? /*#__PURE__*/React.createElement("div", {
+      style: { display: 'flex', flexDirection: 'column', gap: 12 }
+    },
+      /*#__PURE__*/React.createElement("div", {
+        style: { padding: '14px 16px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, borderLeft: '4px solid #15803d' }
+      },
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 11, fontWeight: 700, color: '#15803d', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }
+        }, "Scenario Overview"),
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 13, color: '#334155', lineHeight: 1.6 }
+        }, "You are a TSE investigating a DBM MongoDB ticket. Customer reports a Python TypeError in prod that doesn\u2019t appear in UAT.")),
+      /*#__PURE__*/React.createElement("div", {
+        style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }
+      },
+        /*#__PURE__*/React.createElement("div", {
+          style: { padding: '14px 16px', background: '#faf5ff', border: '2px dashed #ddd6fe', borderRadius: 10 }
+        },
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 14, fontWeight: 700, color: '#1f2328', marginBottom: 8 }
+          }, "Primary Objective"),
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 12, color: '#475569', lineHeight: 1.6, marginBottom: 8 }
+          }, "Surface all relevant evidence in one pass from both internal and external sources."),
+          /*#__PURE__*/React.createElement("ul", {
+            style: { margin: 0, paddingLeft: 18, fontSize: 12, color: '#475569', lineHeight: 1.8 }
+          },
+            /*#__PURE__*/React.createElement("li", null, "Do not interpret evidence yet"),
+            /*#__PURE__*/React.createElement("li", null, "Gather all necessary data"),
+            /*#__PURE__*/React.createElement("li", null, "Ensure all sources are cited"))),
+        /*#__PURE__*/React.createElement("div", {
+          style: { padding: '14px 16px', background: '#eff6ff', border: '2px dashed #bfdbfe', borderRadius: 10 }
+        },
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 14, fontWeight: 700, color: '#1f2328', marginBottom: 8 }
+          }, "Access Path"),
+          [{
+            label: 'ATTACHMENTS', desc: 'Cluster agent flare + node agent flare', color: '#15803d'
+          }, {
+            label: 'ACCESS', desc: './Attachements/ folder (cluster agent flare + node agent flare)', color: '#6d28d9'
+          }, {
+            label: 'PUBLIC WEB FETCH', desc: 'Datadog docs, GitHub repos', color: '#dc2626'
+          }].map(function (r, i) {
+            return /*#__PURE__*/React.createElement("div", { key: i, style: { marginBottom: i < 2 ? 8 : 0 } },
+              /*#__PURE__*/React.createElement("div", {
+                style: { fontSize: 11, fontWeight: 700, color: r.color, letterSpacing: '0.03em' }
+              }, r.label),
+              /*#__PURE__*/React.createElement("div", {
+                style: { fontSize: 12, color: '#64748b', lineHeight: 1.4 }
+              }, r.desc));
+          })))
+    ) : stage.id === 'artefact' ? /*#__PURE__*/React.createElement("div", {
+      style: { display: 'flex', flexDirection: 'column', gap: 12 }
+    },
+      /*#__PURE__*/React.createElement("div", {
+        style: { padding: '14px 16px', background: '#faf5ff', border: '1px solid #ddd6fe', borderRadius: 10, borderLeft: '4px solid #6d28d9' }
+      },
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 11, fontWeight: 700, color: '#6d28d9', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }
+        }, "Objective"),
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 13, color: '#334155', lineHeight: 1.6 }
+        }, "Feed evidence from Step 2 into a diagnosis. Trace the full cause-and-effect chain with cited evidence at every link.")),
+      /*#__PURE__*/React.createElement("div", {
+        style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }
+      },
+        /*#__PURE__*/React.createElement("div", {
+          style: { padding: '14px 16px', background: '#faf5ff', border: '2px dashed #ddd6fe', borderRadius: 10 }
+        },
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 14, fontWeight: 700, color: '#1f2328', marginBottom: 8 }
+          }, "Diagnosis & Cause Effect"),
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 12, color: '#475569', lineHeight: 1.6, marginBottom: 6 }
+          }, "Chain of Cause & Effect:"),
+          /*#__PURE__*/React.createElement("ul", {
+            style: { margin: 0, paddingLeft: 18, fontSize: 12, color: '#475569', lineHeight: 1.8 }
+          },
+            /*#__PURE__*/React.createElement("li", null, /*#__PURE__*/React.createElement("strong", null, "IAM State:"), " User has ", /*#__PURE__*/React.createElement("code", { style: { fontSize: 11, background: '#f1f5f9', padding: '1px 4px', borderRadius: 3 } }, "atlas-readonly-user"), ", but lacks ", /*#__PURE__*/React.createElement("code", { style: { fontSize: 11, background: '#f1f5f9', padding: '1px 4px', borderRadius: 3 } }, "clusterMonitor")),
+            /*#__PURE__*/React.createElement("li", null, /*#__PURE__*/React.createElement("strong", null, "Permission Error:"), " MongoDB error 13 on ", /*#__PURE__*/React.createElement("code", { style: { fontSize: 11, background: '#f1f5f9', padding: '1px 4px', borderRadius: 3 } }, "serverStatus")),
+            /*#__PURE__*/React.createElement("li", null, /*#__PURE__*/React.createElement("strong", null, "Symptom:"), " Integration returns ", /*#__PURE__*/React.createElement("code", { style: { fontSize: 11, background: '#f1f5f9', padding: '1px 4px', borderRadius: 3 } }, "None"), " for hostname \u2192 C-binding raises ", /*#__PURE__*/React.createElement("strong", { style: { color: '#dc2626' } }, "TypeError"))),
+          /*#__PURE__*/React.createElement("div", {
+            style: { marginTop: 10, padding: '8px 10px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 6, fontSize: 12, color: '#334155', lineHeight: 1.5 }
+          },
+            /*#__PURE__*/React.createElement("strong", null, "Root Cause: "),
+            /*#__PURE__*/React.createElement("em", null, "The database user lacks the required ", /*#__PURE__*/React.createElement("strong", null, "clusterMonitor"), " role on the admin database, causing a silent permission failure that propagates as a TypeError."))),
+        /*#__PURE__*/React.createElement("div", {
+          style: { padding: '14px 16px', background: '#eff6ff', border: '2px dashed #bfdbfe', borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 10 }
+        },
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 14, fontWeight: 700, color: '#1f2328', marginBottom: 2 }
+          }, "Proposed Fix"),
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 12, color: '#475569', lineHeight: 1.6 }
+          }, "Update the user permissions in the MongoDB Atlas console:"),
+          /*#__PURE__*/React.createElement("div", {
+            style: { padding: '8px 10px', background: '#1e293b', borderRadius: 6, fontFamily: 'ui-monospace, monospace', fontSize: 11, color: '#e2e8f0', lineHeight: 1.5 }
+          }, "Grant ", /*#__PURE__*/React.createElement("strong", { style: { color: '#93c5fd' } }, "clusterMonitor@admin"), " role to\n", /*#__PURE__*/React.createElement("strong", { style: { color: '#93c5fd' } }, "atlas-readonly-user")),
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 11, color: '#64748b', lineHeight: 1.5 }
+          }, "This satisfies requirements for DBM MongoDB monitoring as per documentation."),
+          /*#__PURE__*/React.createElement("div", {
+            style: { marginTop: 'auto', padding: '6px 10px', background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 6, fontSize: 11, color: '#92400e', lineHeight: 1.4 }
+          },
+            /*#__PURE__*/React.createElement("strong", null, "Eng flag: "),
+            "None not guarded \u2014 OperationFailure silently becomes TypeError")))
+    ) : stage.id === 'escalation' ? /*#__PURE__*/React.createElement("div", {
+      style: { display: 'flex', flexDirection: 'column', gap: 12 }
+    },
+      /*#__PURE__*/React.createElement("div", {
+        style: { padding: '14px 16px', background: '#f0fdfa', border: '1px solid #99f6e4', borderRadius: 10, borderLeft: '4px solid #0f766e' }
+      },
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 11, fontWeight: 700, color: '#0f766e', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }
+        }, "Objective"),
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 13, color: '#334155', lineHeight: 1.6 }
+        }, "Package all findings for the engineering team: the unexpected behavior, evidence with artifact citations, affected versions, a workaround if available, investigation scope, business impact, and a specific engineering ask. Every claim must have a source.")),
+      /*#__PURE__*/React.createElement("div", {
+        style: { padding: '12px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }
+      },
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 10, fontWeight: 700, color: '#dc2626', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }
+        }, "Scenario"),
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 12, color: '#475569', lineHeight: 1.5, marginBottom: 6 }
+        }, "Customer applied the fix but reports intermittent failure."),
+        /*#__PURE__*/React.createElement("div", {
+          style: { padding: '8px 10px', background: '#1e293b', borderRadius: 6, fontFamily: 'ui-monospace, monospace', fontSize: 11, color: '#e2e8f0', lineHeight: 1.5 }
+        }, "\"We granted clusterMonitor... but we're still seeing the same TypeError intermittently \u2014 about 1 in 5 check runs still fails the same way.\"")),
+      /*#__PURE__*/React.createElement("div", {
+        style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }
+      },
+        /*#__PURE__*/React.createElement("div", {
+          style: { padding: '14px 16px', background: '#f8fafc', border: '2px dashed #e2e8f0', borderRadius: 10 }
+        },
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 13, fontWeight: 700, color: '#1e40af', marginBottom: 8 }
+          }, "TSE Analysis"),
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 12, color: '#475569', lineHeight: 1.5, marginBottom: 6 }
+          }, "The role grant should have been sufficient. Potential secondary causes include:"),
+          /*#__PURE__*/React.createElement("ul", {
+            style: { margin: 0, paddingLeft: 18, fontSize: 12, color: '#475569', lineHeight: 1.8 }
+          },
+            /*#__PURE__*/React.createElement("li", null, "Atlas IAM propagation lag"),
+            /*#__PURE__*/React.createElement("li", null, "Integration-level caching issues"),
+            /*#__PURE__*/React.createElement("li", null, "Undiscovered user/role mismatch from Step 3"))),
+        /*#__PURE__*/React.createElement("div", {
+          style: { padding: '14px 16px', background: '#fef2f2', border: '2px dashed #fecaca', borderRadius: 10 }
+        },
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 13, fontWeight: 700, color: '#dc2626', marginBottom: 8 }
+          }, "Engineering Escalation"),
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 12, color: '#475569', lineHeight: 1.6, marginBottom: 4 }
+          },
+            /*#__PURE__*/React.createElement("strong", null, "Target: "), "integrations-core team"),
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 12, color: '#475569', lineHeight: 1.6, marginBottom: 6 }
+          },
+            /*#__PURE__*/React.createElement("strong", null, "Mandate:")),
+          /*#__PURE__*/React.createElement("div", {
+            style: { fontSize: 12, color: '#6d28d9', fontStyle: 'italic', lineHeight: 1.5, marginBottom: 8 }
+          }, "Investigate the silent None \u2192 TypeError chain that persists despite correct permissions."),
+          /*#__PURE__*/React.createElement("div", {
+            style: { padding: '8px 10px', background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 6, fontSize: 11, lineHeight: 1.4 }
+          },
+            /*#__PURE__*/React.createElement("strong", { style: { color: '#dc2626' } }, "CRITICAL:"),
+            /*#__PURE__*/React.createElement("br", null),
+            "The fix worked partially but did not fully resolve the intermittent failure.")))
+    ) : /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 13,
+        color: '#475569',
+        lineHeight: 1.65,
+        padding: '10px 14px',
+        background: '#f8fafc',
+        borderRadius: 8,
+        border: '1px solid #e2e8f0',
+        borderLeft: "3px solid ".concat(stage.color)
+      }
+    }, stage.goal || 'No goal defined for this stage.')), promptTab === 'light' && stage.promptLight && /*#__PURE__*/React.createElement("div", {
+      className: "stage-prompt-wrap"
+    }, lightEditing[stage.id] ? /*#__PURE__*/React.createElement("textarea", {
+      value: getLightText(stage),
+      onChange: function onChange(e) {
+        setLightEdits(function (prev) {
+          var next = Object.assign({}, prev);
+          next[stage.id] = e.target.value;
+          return next;
+        });
+      },
+      style: {
+        width: '100%',
+        minHeight: 320,
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        fontSize: 12,
+        lineHeight: 1.6,
+        padding: 12,
+        borderRadius: 8,
+        border: '2px solid ' + stage.color,
+        background: '#fefefe',
+        resize: 'vertical',
+        whiteSpace: 'pre-wrap',
+        color: '#1e293b',
+        outline: 'none',
+        boxSizing: 'border-box'
+      }
+    }) : /*#__PURE__*/React.createElement(PillarPrompt, {
+      text: buildPromptWithContext(stage, getLightText(stage))
+    }), /*#__PURE__*/React.createElement("div", {
+      style: { display: 'flex', gap: 6, marginTop: 6, justifyContent: 'flex-end' }
+    }, /*#__PURE__*/React.createElement("button", {
+      style: Object.assign({
+        cursor: 'pointer', background: lightEditing[stage.id] ? stage.color : '#fff',
+        border: '1px solid ' + (lightEditing[stage.id] ? stage.color : '#d0d7de'), borderRadius: 6,
+        padding: '3px 10px', fontSize: 11, fontWeight: 600,
+        color: lightEditing[stage.id] ? '#fff' : '#475569',
+        display: 'inline-flex', alignItems: 'center', gap: 4
+      }),
+      onClick: function onClick() {
+        setLightEditing(function (prev) {
+          var next = Object.assign({}, prev);
+          next[stage.id] = !prev[stage.id];
+          return next;
+        });
+      }
+    }, lightEditing[stage.id] ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Ic, {
+      n: "Check",
+      size: 11
+    }), " Done") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Ic, {
+      n: "Pencil",
+      size: 11
+    }), " Edit")), /*#__PURE__*/React.createElement("button", {
+      style: {
+        cursor: 'pointer', background: '#fff',
+        border: '1px solid #d0d7de', borderRadius: 6,
+        padding: '3px 10px', fontSize: 11, fontWeight: 600,
+        color: '#475569', display: 'inline-flex', alignItems: 'center', gap: 4
+      },
+      onClick: function onClick() {
+        navigator.clipboard.writeText(buildPromptWithContext(stage, getLightText(stage)));
+        setCopiedStage(stage.id + "_light");
+        setTimeout(function () {
+          return setCopiedStage(null);
+        }, 2000);
+      }
+    }, copiedStage === stage.id + "_light" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Ic, {
+      n: "Check",
+      size: 11
+    }), " Copied!") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Ic, {
+      n: "Copy",
+      size: 11
+    }), " Copy")), lightEdits[stage.id] !== undefined && /*#__PURE__*/React.createElement("button", {
+      style: {
+        cursor: 'pointer', background: '#fff',
+        border: '1px solid #fecaca', borderRadius: 6,
+        padding: '3px 10px', fontSize: 11, fontWeight: 600,
+        color: '#dc2626', display: 'inline-flex', alignItems: 'center', gap: 4
+      },
+      onClick: function onClick() {
+        setLightEdits(function (prev) {
+          var next = Object.assign({}, prev);
+          delete next[stage.id];
+          return next;
+        });
+      }
+    }, /*#__PURE__*/React.createElement(Ic, {
+      n: "RotateCcw",
+      size: 11
+    }), " Reset"))), promptTab === 'complete' && /*#__PURE__*/React.createElement("div", {
+      className: "stage-prompt-wrap"
+    }, /*#__PURE__*/React.createElement(PillarPrompt, {
+      text: buildPromptWithContext(stage, stage.prompt)
+    }), /*#__PURE__*/React.createElement("button", {
+      className: "stage-copy-btn",
+      onClick: function onClick() {
+        return copyPrompt(stage);
+      }
+    }, copiedStage === stage.id ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Ic, {
+      n: "Check",
+      size: 11
+    }), " Copied!") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Ic, {
+      n: "Copy",
+      size: 11
+    }), " Copy"))))), stage.id === 'reproduction' && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 12, padding: '10px 14px', background: '#fffbeb',
+        border: '1px solid #fde68a', borderRadius: 8,
+        display: 'flex', alignItems: 'center', gap: 10
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        width: 24, height: 24, borderRadius: 6, background: '#fef3c7',
+        border: '1.5px solid #f59e0b', display: 'flex', alignItems: 'center',
+        justifyContent: 'center', flexShrink: 0
+      }
+    }, /*#__PURE__*/React.createElement(Ic, { n: "Star", size: 12, color: "#d97706" })),
+      /*#__PURE__*/React.createElement("div", { style: { flex: 1 } },
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 11, fontWeight: 700, color: '#92400e', marginBottom: 2 }
+        }, "BONUS"),
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 11, color: '#78716c', lineHeight: 1.4 }
+        }, "Want to reproduce on AWS instead of minikube? Follow the ",
+          /*#__PURE__*/React.createElement("a", {
+            href: "https://datadoghq.atlassian.net/wiki/spaces/TS/pages/2336326104/AWS+Educational+AWS+CLI+Setup+for+Global+Support+Engineering",
+            target: "_blank", rel: "noopener noreferrer",
+            style: { color: '#d97706', fontWeight: 600, textDecoration: 'underline' }
+          }, "AWS CLI Setup Guide"), "."))), stage.quickPrompts && function () {
+      var groups = {
+        technical: {
+          label: 'Technical Insights',
+          icon: 'Wrench',
+          color: '#2563eb'
+        },
+        investigation: {
+          label: 'Investigation Insights',
+          icon: 'Microscope',
+          color: '#6d28d9'
+        },
+        skills: {
+          label: 'Skills Reflection',
+          icon: 'GraduationCap',
+          color: '#0f766e'
+        }
+      };
+      var g = groups[qTab];
+      return /*#__PURE__*/React.createElement("div", {
+        style: {
+          marginTop: 10
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "checklist-label",
+        style: {
+          marginBottom: 6
+        }
+      }, "Quick Prompts"), /*#__PURE__*/React.createElement("div", {
+        style: {
+          border: '1px solid #e2e8f0',
+          borderRadius: 10,
+          overflow: 'hidden'
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: 'flex',
+          background: '#f8fafc',
+          borderBottom: '1px solid #e2e8f0',
+          padding: 3,
+          gap: 2
+        }
+      }, Object.entries(groups).map(function (_ref31) {
+        var _ref32 = _slicedToArray(_ref31, 2),
+          id = _ref32[0],
+          _ref32$ = _ref32[1],
+          label = _ref32$.label,
+          icon = _ref32$.icon,
+          color = _ref32$.color;
+        var active = qTab === id;
+        return /*#__PURE__*/React.createElement("button", {
+          key: id,
+          onClick: function onClick() {
+            return setQTab(id);
+          },
+          style: {
+            flex: 1,
+            border: 'none',
+            borderRadius: 6,
+            padding: '5px 6px',
+            fontSize: 11,
+            fontWeight: 600,
+            cursor: 'pointer',
+            background: active ? '#fff' : 'transparent',
+            color: active ? color : '#94a3b8',
+            boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+            transition: 'all 0.15s',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 4
+          }
+        }, /*#__PURE__*/React.createElement(Ic, {
+          n: icon,
+          size: 10
+        }), label);
+      })), /*#__PURE__*/React.createElement("div", {
+        style: {
+          padding: '8px 10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4
+        }
+      }, stage.quickPrompts[qTab].map(function (p, i) {
+        var key = "qp_".concat(qTab, "_").concat(i);
+        return /*#__PURE__*/React.createElement("div", {
+          key: i,
+          style: {
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 6,
+            padding: '5px 8px',
+            borderRadius: 6,
+            background: "".concat(g.color, "07"),
+            border: "1px solid ".concat(g.color, "20")
+          }
+        }, /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontSize: 12,
+            color: '#475569',
+            lineHeight: 1.5,
+            flex: 1
+          }
+        }, p), /*#__PURE__*/React.createElement("button", {
+          onClick: function onClick() {
+            navigator.clipboard.writeText(p);
+            setCopiedStage(key);
+            setTimeout(function () {
+              return setCopiedStage(null);
+            }, 2000);
+          },
+          style: {
+            flexShrink: 0,
+            border: 'none',
+            background: 'transparent',
+            cursor: 'pointer',
+            color: copiedStage === key ? g.color : '#94a3b8',
+            padding: '2px 4px',
+            borderRadius: 4,
+            fontSize: 10,
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 3
+          }
+        }, /*#__PURE__*/React.createElement(Ic, {
+          n: copiedStage === key ? 'Check' : 'Copy',
+          size: 10
+        }), copiedStage === key ? 'Copied' : 'Copy'));
+      }))));
+    }()));
+  }()))));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
+</script>
+
+</body></html>
