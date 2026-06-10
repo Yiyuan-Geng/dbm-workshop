@@ -1893,16 +1893,16 @@ var STAGE_VISUALS = {
           quote: 'None passed to set_metadata()\n\u2192 C extension expects str, receives None\n\u2192 TypeError'
         }
       ];
-      return /*#__PURE__*/React.createElement("div", {
+        return /*#__PURE__*/React.createElement("div", {
         style: { display: 'flex', flexDirection: 'column', gap: 8 }
       },
         /*#__PURE__*/React.createElement("span", {
           style: { fontSize: 8, color: '#94a3b8', fontWeight: 600, letterSpacing: '0.03em' }
         }, "4 KEY DISCOVERIES"),
         cards.map(function (c, i) {
-          return /*#__PURE__*/React.createElement("div", {
-            key: i,
-            style: {
+        return /*#__PURE__*/React.createElement("div", {
+          key: i,
+          style: {
               display: 'flex', alignItems: 'flex-start', gap: 10,
               padding: '10px 12px', background: c.bg,
               border: '1px solid ' + c.border, borderRadius: 8,
@@ -1910,7 +1910,7 @@ var STAGE_VISUALS = {
             }
           },
             /*#__PURE__*/React.createElement("div", {
-              style: {
+          style: {
                 width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
                 background: '#fff', border: '1.5px solid ' + c.color,
                 display: 'flex', alignItems: 'center', justifyContent: 'center'
@@ -1927,7 +1927,7 @@ var STAGE_VISUALS = {
                   style: { fontSize: 8, color: '#64748b', fontFamily: 'ui-monospace, monospace' }
                 }, c.label)),
               /*#__PURE__*/React.createElement("div", {
-                style: {
+          style: {
                   fontSize: 10, color: '#1f2328', fontFamily: 'ui-monospace, monospace',
                   lineHeight: 1.5, whiteSpace: 'pre-wrap',
                   background: '#fff', border: '1px solid ' + c.border,
@@ -1967,7 +1967,7 @@ var STAGE_VISUALS = {
           var isLast = i === steps.length - 1;
           return /*#__PURE__*/React.createElement("div", { key: i },
             /*#__PURE__*/React.createElement("div", {
-              style: {
+        style: {
                 display: 'flex', alignItems: 'center', gap: 8,
                 padding: '8px 10px', background: s.bg,
                 border: (s.pivot ? '2px' : '1px') + ' solid ' + s.border,
@@ -1976,7 +1976,7 @@ var STAGE_VISUALS = {
               }
             },
               /*#__PURE__*/React.createElement("div", {
-                style: {
+        style: {
                   width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
                   background: '#fff', border: '1.5px solid ' + s.color,
                   display: 'flex', alignItems: 'center', justifyContent: 'center'
@@ -1990,14 +1990,14 @@ var STAGE_VISUALS = {
                   style: { fontSize: 8.5, color: '#64748b', fontFamily: 'ui-monospace, monospace', marginTop: 1 }
                 }, s.sub)),
               s.pivot && /*#__PURE__*/React.createElement("span", {
-                style: {
+        style: {
                   fontSize: 7, fontWeight: 700, color: '#b45309', background: '#fef3c7',
                   border: '1px solid #fde68a', borderRadius: 4, padding: '1px 6px',
                   whiteSpace: 'nowrap'
                 }
               }, "\u2190 key turning point")),
             !isLast && /*#__PURE__*/React.createElement("div", {
-              style: {
+          style: {
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 height: 18, color: '#94a3b8', fontSize: 12
               }
@@ -2429,6 +2429,18 @@ var STAGE_VISUAL_HINTS = {
 
 /* ── Stage definitions ─────────────────────────────────── */
 var L2_STAGES = [{
+  id: "pillars",
+  label: "5 Pillars",
+  alias: ";p_pillars",
+  bonus: true,
+  color: "#7c3aed",
+  bg: "#f5f3ff",
+  border: "#c4b5fd",
+  goal: null,
+  steps: [],
+  promptLight: null,
+  prompt: null
+}, {
   id: "triage",
   label: "Kickoff",
   alias: ";p_s_1",
@@ -2448,7 +2460,7 @@ var L2_STAGES = [{
   border: "#bbf7d0",
   goal: "Cast a wide net: surface ALL relevant evidence from the attachments AND external sources (docs, integrations source code). Cite sources for every piece. Do not interpret yet \u2014 Step 3 will synthesize.",
   steps: [],
-  promptLight: "<context>\nYou are a TSE2 investigating a DBM MongoDB ticket. Customer reports a Python TypeError in prod that doesn\u2019t appear in UAT.\n\nYour job at this step: surface all relevant evidence. Don\u2019t interpret yet.\n\nYou can find the attachments in the ./Attachements/ folder.\n</context>\n\n<instructions>\nA) ATTACHMENTS \u2014 check these sources:\n   1. [what file? what to look for?]\n   2. [what file? what to look for?]\n   3. [what file? what to look for?]\n   4. [what file? what to look for?]\n   [any cross-references between files?]\n\nB) PUBLIC DOCS\n   [which doc page? what to find?]\n\nC) SOURCE CODE\n   [which repo / file? what to find?]\n</instructions>\n\n<example>\n[what does a good evidence entry look like?]\n</example>\n\n<reasoning>\nCollect everything first. Don\u2019t interpret — Step 3 will synthesize.\n</reasoning>\n\n<output_format>\n=== A: ATTACHMENTS === (source + quote per file)\n=== B: PUBLIC DOCS === (URL + key info)\n=== C: SOURCE CODE === (URL + key info)\n</output_format>",
+  promptLight: "<context>\nYou are a TSE2 investigating a DBM MongoDB ticket. Customer reports a Python TypeError in prod that doesn\u2019t appear in UAT.\n\nYou can find the attachments in the ./Attachements/ folder.\n</context>\n\n<instructions>\nA) ATTACHMENTS \u2014 check these sources:\n   1. [what file? what to look for?]\n   2. [what file? what to look for?]\n   3. [what file? what to look for?]\n   4. [what file? what to look for?]\n   [any cross-references between files?]\n\nB) PUBLIC DOCS\n   [which doc page? what to find?]\n\nC) SOURCE CODE\n   [which repo / file? what to find?]\n</instructions>\n\n<example>\n[what does a good evidence entry look like?]\n</example>\n\n<reasoning>\nCollect everything first. Don\u2019t interpret — Step 3 will synthesize.\n</reasoning>\n\n<output_format>\n=== A: ATTACHMENTS === (source + quote per file)\n=== B: PUBLIC DOCS === (URL + key info)\n=== C: SOURCE CODE === (URL + key info)\n</output_format>",
   prompt: "<context>\nYou are a TSE2 investigating a DBM MongoDB ticket. Customer reports a Python TypeError in prod that doesn\u2019t appear in UAT.\n\nYour job at this step: surface all relevant evidence in one pass \u2014 from the attachments AND from external sources (docs, integrations source code). Don\u2019t interpret yet. Just bring everything we\u2019ll need to the table, with sources cited.\n\nYou have access to:\n- ./Attachements/ (cluster agent flare + node agent flare)\n- Public web fetch (Datadog docs, GitHub repos)\n</context>\n\n<instructions>\nSurface evidence from each of these sources. For each piece, cite the source path or URL. Do not invent references; if a source returns nothing, say \"no results.\"\n\nA) FROM THE ATTACHMENTS\n   1. Open ./Attachements/aks-systemnp-26139247-vmss000005/etc/confd/mongo.yaml.\n      Quote the username, authSource, and dbm settings.\n   2. Open ./Attachements/aks-systemnp-26139247-vmss000005/cluster-checks-metadata.json.\n      Quote the mongo entry and confirm dispatch status \u2014 note WHICH node the cluster check is dispatched to.\n   3. Open ./Attachements/logs-of-node-agent.txt \u2014 this is a live tail the customer captured. Quote the FULL block surrounding the TypeError \u2014 including the \"Unable to get hostname / not authorized on admin to execute command { serverStatus: 1 }\" line and the full Python traceback.\n\nB) FROM PUBLIC DOCS\n   Fetch https://docs.datadoghq.com/database_monitoring/setup_mongodb/mongodbatlas/.\n   Identify the MongoDB role required for DBM and the specific admin commands DBM needs.\n\nC) FROM INTEGRATIONS-CORE\n   Fetch github.com/DataDog/integrations-core/tree/master/mongo/datadog_checks/mongo/.\n   Locate the _resolved_hostname property and the api.py serverStatus call path. Quote what each returns on failure.\n\nD) CUSTOMER CONTEXT (optional, via SupportDog MCP if available)\n   Look up the customer\u2019s org details: tier, products enabled, recent flares. Brief context only.\n</instructions>\n\n<example>\nGood evidence entry:\n- Source: ./Attachements/logs-of-node-agent.txt\n- Quote: \"(api.py:254) | Unable to get hostname: not authorized on admin to execute command { serverStatus: 1, ... }, 'code': 13, 'codeName': 'Unauthorized'\"\n\nBad: \"There's an authorization error in the log.\" (no quote, no source)\n</example>\n\n<reasoning>\nIf we don\u2019t put this, Claude will skip ahead to diagnosis and cherry-pick only the evidence that fits its conclusion \u2014 but we don\u2019t want Claude to do that, so we put the reasoning like: \"Cast a wide net. The goal isn\u2019t to diagnose yet \u2014 it\u2019s to surface every piece of evidence we might need. Step 3 will synthesize. If a source can\u2019t be reached, say so explicitly. Do not fabricate.\"\n</reasoning>\n\n<output_format>\n=== A: ATTACHMENTS ===\n1. mongo.yaml:\n   Source: <path>\n   Quote: <text>\n\n2. cluster-checks-metadata.json:\n   Source: <path>\n   Quote: <text>\n\n3. logs-of-node-agent.txt:\n   Source: <path>\n   Quotes (5 lines): <text>\n\n=== B: PUBLIC DOCS ===\n- Source URL: <link>\n- Required role: <role name>\n- Required admin commands: <list>\n\n=== C: INTEGRATIONS-CORE SOURCE ===\n- Source URL: <link>\n- _resolved_hostname behavior: <quoted code or description>\n- Failure mode: <description>\n\n=== D: CUSTOMER CONTEXT ===\n- <tier, products, recent activity>\n</output_format>"
 }, {
   id: "artefact",
@@ -2470,19 +2482,18 @@ var L2_STAGES = [{
   border: "#fed7aa",
   goal: "Reproduce the symptom in a sandbox using the customer's exact configuration. Enable debug logging and confirm the symptom appears in the output.",
   steps: [],
-  promptLight: "<context>\nYou are a TSE2. Root cause identified in Step 3: missing clusterMonitor permission.\nThis step: reproduce the same error on minikube.\n</context>\n\n<instructions>\n1. Reproduce the issue on minikube, with profile: xxx\n2. You can use the helm method to deploy the agent, and Apply the exact customer configuration \u2014 do not change any setting. including same agent version and MongoDB configuration\n3. Confirm the issue is reproduced\n4. Before deploying anything, show me the deployment files first\n   and ask for my approval\nExplicitly use:\n- Agent version: 7.76.3\n- MongoDB image: mongo:8.0\n</instructions>\n\n<example>\nDeploy MongoDB user with \"read\" role only \u2192 run agent check \u2192 show error: \"not authorized on admin to execute command { serverStatus: 1 }\"\n\nVERDICT: REPRODUCED\n</example>\n\n<reasoning>\nVerify that the configuration matches the customer\u2019s values exactly before each step. Stop and realign if anything differs.\n</reasoning>\n\n<output_format>\nEnvironment plan + step-by-step reproduction log + debug snippet + pass/fail verdict\n</output_format>",
+  promptLight: "<context>\nYou are a TSE2. Root cause identified in Step 3: missing clusterMonitor permission.\nThis step: reproduce the same error on minikube.\n</context>\n\n<instructions>\n1. Reproduce the issue on minikube, with profile: dbm-workshop\n2. You can use the helm method to deploy the agent, and apply the exact customer configuration \u2014 do not change any setting. including same agent version and MongoDB configuration\n3. Confirm the issue is reproduced\n4. Before deploying anything, show me the deployment files first and ask for my approval\n</instructions>",
   prompt: "<context>\nYou are a TSE2 designing a reproduction recipe. Root cause confirmed in Step 3: the MongoDB user lacks the clusterMonitor role required for DBM\u2019s serverStatus call. We want to reproduce the failure AND the fix in one Docker session so the customer can see both states.\n</context>\n\n<instructions>\nProduce a single bash script with three variants:\n\nVARIANT A \u2014 BROKEN: MongoDB user with read role only, DBM mongo check pointed at it.\n  Expected: agent check fails with the exact TypeError + \"not authorized on admin to execute command { serverStatus: 1 }\" error.\n\nVARIANT B \u2014 FIX: grant clusterMonitor to the same user.\n  Expected: agent check succeeds; metadata refreshes cleanly.\n\nVARIANT C \u2014 VERIFICATION: re-run with the same Docker container, no restart needed (or with a brief agent restart if required).\n  Expected: clean check execution, no errors.\n\nEach variant must:\n- Use the public mongo:8.0 image\n- Use the public gcr.io/datadoghq/agent:7.76.3 image (or latest 7.76.x)\n- Run end-to-end in under 5 minutes total\n- Print the mongo check output via datadog-agent check mongo\n</instructions>\n\n<example>\nGood (per variant):\n# VARIANT A \u2014 BROKEN\ndocker network create mongo-dbm-net 2>/dev/null || true\ndocker run -d --name mongo --network mongo-dbm-net -p 27017:27017 mongo:8.0\ndocker exec mongo mongosh --eval '\n  db.getSiblingDB(\"admin\").createUser({\n    user: \"datadog\", pwd: \"workshop-pwd\",\n    roles: [{ role: \"read\", db: \"admin\" }]\n  })\n'\n# ... rest of variant ...\n\nBad: a script without explicit variant labels and expected output comments.\n</example>\n\n<reasoning>\nBefore generating each variant, think through: what\u2019s the MINIMAL MongoDB setup that triggers the bug? (Answer: any user without clusterMonitor.) What\u2019s the minimum agent config to point DBM at it? (Standard mongo.yaml with dbm: true.)\n</reasoning>\n\n<output_format>\nA single executable bash script. Each variant labeled \"# VARIANT X \u2014 STATE NAME\". Include \"# Expected:\" comment after each. Wrap the script in a single shell code block.\n</output_format>"
 }, {
   id: "escalation",
   label: "Escalation",
   alias: ";p_s_5",
-  bonus: false,
   color: "#0f766e",
   bg: "#f0fdfa",
   border: "#99f6e4",
   goal: "Package all findings for the engineering team: the unexpected behavior (not the root cause), evidence with artifact citations, affected versions, a workaround if available, investigation scope, business impact, and a specific engineering ask. Every claim must have a source.",
   steps: [],
-  promptLight: "<context>\nWe investigated a DBM MongoDB TypeError ticket. Root cause found in\nStep 3: the customer\u2019s mongo user lacked clusterMonitor on admin,\ncausing serverStatus to fail \u2192 hostname returns None \u2192 TypeError in\nC binding (api.py:254 \u2192 mongo.py:315 \u2192 core.py:63).\nWe proposed: grant clusterMonitor on admin, restart agent.\nCustomer reports back: \"Granted the role, restarted, but still seeing\nthe same TypeError intermittently \u2014 about 1 in 5 check runs.\"\nEscalation needed to integrations-core team.\n</context>\n\n<instructions>\nPrepare the escalation package:\n1. Describe the unexpected behavior in one sentence: what was expected\n   vs. what actually happens.\n2. List all evidence with artifact references (file + line, log quote,\n   or config snippet).\n3. State affected versions \u2014 agent version, integration version,\n   MongoDB version. Note confirmed-working if known.\n4. Propose a workaround the customer can apply today, if one exists.\n5. Summarize what was investigated and ruled out, so engineering does\n   not duplicate work.\n6. State the customer impact \u2014 is this production-blocking, data risk,\n   or degraded experience?\n7. State your specific ask to engineering \u2014 bug confirmation, defensive\n   fix, or documentation update.\n8. Draft the escalation as a JIRA ticket for support-database-monitoring.\n   Do NOT file it. Show the draft for review.\n</instructions>\n\n<example>\nGood: \"Expected: agent check succeeds after granting clusterMonitor.\nActual: TypeError persists intermittently (~1 in 5 runs), suggesting\nhostname resolution fails even with correct permissions.\"\nBad: \"Mongo integration has bugs, please fix.\"\n</example>\n\n<reasoning>\nEvery claim must cite a specific artifact. No unsupported assertions.\nDo not claim a root cause for the intermittent behavior \u2014 describe\nthe observed behavior and leave root cause analysis to engineering.\n</reasoning>\n\n<output_format>\n=== UNEXPECTED BEHAVIOR ===\n=== EVIDENCE TABLE ===\n=== AFFECTED VERSIONS ===\n=== WORKAROUND ===\n=== INVESTIGATION SCOPE (what was ruled out) ===\n=== IMPACT & URGENCY ===\n=== ENGINEERING ASK ===\n=== ESCALATION DRAFT (JIRA ticket \u2014 do not file) ===\n</output_format>",
+  promptLight: "<context>\nWe investigated a DBM MongoDB TypeError ticket. Root cause found in Step 3: the customer\u2019s mongo user lacked clusterMonitor on admin, causing serverStatus to fail \u2192 hostname returns None \u2192 TypeError in\nC binding (api.py:254 \u2192 mongo.py:315 \u2192 core.py:63).\n\nWe proposed: grant clusterMonitor on admin, restart agent.\nCustomer reports back: \"Granted the role, restarted, but still seeing the same TypeError intermittently \u2014 about 1 in 5 check runs.\"\n\nEscalation needed to DBM team.\n</context>\n\n<instructions>\nDRAFT (do not file) an escalation card for the support-database-monitoring board.\n\nInclude:\n- Summary in one sentence\n- Description sections:\n  * Customer context\n  * What we proposed (grant clusterMonitor)\n  * What the customer reports happened (intermittent failures)\n  * Evidence from the original investigation (the silent None \u2192\n    TypeError chain at mongo.py:315 \u2192 base.py:1062 \u2192 core.py:63)\n  * Hypothesis for the intermittent behavior\n</instructions>\n\n<example>\nGood: \"Expected: agent check succeeds after granting clusterMonitor.\nActual: TypeError persists intermittently (~1 in 5 runs), suggesting\nhostname resolution fails even with correct permissions.\"\nBad: \"Mongo integration has bugs, please fix.\"\n</example>\n\n<reasoning>\nEvery claim must cite a specific artifact. No unsupported assertions.\nDo not claim a root cause \u2014 describe the observed behavior and leave root cause analysis to the engineering team.\n</reasoning>\n\n<output_format>\n=== UNEXPECTED BEHAVIOR ===\n=== EVIDENCE TABLE ===\n=== AFFECTED VERSIONS ===\n=== WORKAROUND ===\n=== INVESTIGATION SCOPE (what was ruled out) ===\n=== IMPACT & URGENCY ===\n=== ENGINEERING ASK ===\n=== ESCALATION DRAFT (JIRA ticket \u2014 do not file) ===\n</output_format>",
   prompt: "<context>\nYou are a TSE2 closing out a ticket. The customer applied our fix (granting clusterMonitor to atlas-readonly-user on the admin database in Atlas). They report back: \"We granted the role, restarted the agent, but we\u2019re still seeing the same TypeError intermittently \u2014 about 1 in 5 check runs still fails the same way.\"\n\nThis is unexpected. The role grant should be sufficient. There\u2019s likely a secondary issue \u2014 either an Atlas IAM propagation lag, a caching issue in the integration, or a different user/role mismatch we missed in Step 3.\n\nEngineering escalation needed: support-database-monitoring team.\n</context>\n\n<instructions>\nDRAFT (do not file) a JIRA ticket for the support-database-monitoring board.\n\nInclude:\n- Summary in one sentence\n- Description sections:\n  * Customer context\n  * What we proposed (grant clusterMonitor)\n  * What the customer reports happened (intermittent failures)\n  * Evidence from the original investigation (the silent None \u2192 TypeError chain at mongo.py:315 \u2192 base.py:1062 \u2192 core.py:63)\n  * Hypothesis for the intermittent behavior\n  * Suggested investigation path for the integrations team\n\nDo NOT file the ticket directly. Show me the draft for review.\n</instructions>\n\n<example>\nGood summary:\n\"DBM Mongo check raises generic TypeError when serverStatus call fails; proposed clusterMonitor role grant resolves it most of the time but intermittent failures suggest the integration should handle None hostname more defensively\"\n\nBad summary:\n\"Mongo integration has bugs\" (no actionable signal for the maintainer)\n</example>\n\n<reasoning>\nAudience: integrations-core maintainer for the mongo check who has never seen this customer. They need:\n- The exact code path that failed (file:line references from Step 3)\n- The customer\u2019s symptom AND the customer\u2019s confirmation that the proposed fix didn\u2019t fully resolve it\n- A specific suggested next step (defensive coding, retry-on-permission-error, or whatever the integration team would actually consider)\n</reasoning>\n\n<output_format>\n=== GITHUB ISSUE (DRAFT \u2014 do not file) ===\nRepo: DataDog/integrations-core\nTitle: <one line>\nBody:\n  ## Customer context\n  ...\n  ## What we proposed\n  ...\n  ## What happened after the fix\n  ...\n  ## Evidence (from original investigation)\n  ...\n  ## Hypothesis for intermittent behavior\n  ...\n  ## Suggested investigation path\n  ...\n</output_format>"
 }];
 
@@ -2999,7 +3010,7 @@ function App() {
         color: '#d97706',
         fontSize: 10
       } : {}
-    }, stage.bonus ? '★' : i + 1), /*#__PURE__*/React.createElement("span", {
+    }, stage.bonus ? '★' : i + 1 - STAGES.slice(0, i + 1).filter(function (s) { return s.bonus; }).length), /*#__PURE__*/React.createElement("span", {
       className: "sidebar-label"
     }, stage.label));
   })), /*#__PURE__*/React.createElement("div", {
@@ -3087,7 +3098,114 @@ function App() {
     onClick: function onClick() {
       return setEditing(false);
     }
-  }, "Cancel"))) : /*#__PURE__*/React.createElement(React.Fragment, null, activeStage === 'triage' ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+  }, "Cancel"))) : activeStage === 'pillars' ? /*#__PURE__*/React.createElement("div", {
+    style: { padding: '0 0 40px 0' }
+  },
+    /*#__PURE__*/React.createElement("div", {
+      style: { marginBottom: 28 }
+    },
+      /*#__PURE__*/React.createElement("div", {
+        style: { fontSize: 22, fontWeight: 800, color: '#1f2328', letterSpacing: '-0.02em', marginBottom: 6 }
+      }, "The 5 Pillars of a Good Prompt"),
+      /*#__PURE__*/React.createElement("div", {
+        style: { fontSize: 14, color: '#64748b', lineHeight: 1.6, maxWidth: 600 }
+      }, "Every prompt in this workshop follows the same 5-part structure. Each pillar answers a different question for the AI.")),
+    /*#__PURE__*/React.createElement("div", {
+      style: { display: 'flex', flexDirection: 'column', gap: 16 }
+    },
+      [{
+        num: 1, tag: '<context>', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe',
+        title: 'Context',
+        question: 'Who am I and what do I already know?',
+        desc: 'Set the role, the scenario, and what information is already available. Without context, the AI guesses your identity and situation.',
+        example: 'You are a TSE2 investigating a DBM MongoDB ticket. Customer reports a Python TypeError in prod that doesn\u2019t appear in UAT.',
+        bad: 'Help me fix this MongoDB error.'
+      }, {
+        num: 2, tag: '<instructions>', color: '#15803d', bg: '#f0fdf4', border: '#bbf7d0',
+        title: 'Instructions',
+        question: 'What exactly should I do?',
+        desc: 'Specific, ordered steps. Name the files, the fields, the actions. Vague instructions produce vague output.',
+        example: 'Open ./Attachements/logs-of-node-agent.txt. Quote the FULL block surrounding the TypeError \u2014 including the "Unable to get hostname" line.',
+        bad: 'Look at the logs and find the issue.'
+      }, {
+        num: 3, tag: '<example>', color: '#c2410c', bg: '#fff7ed', border: '#fed7aa',
+        title: 'Example',
+        question: 'What does good output look like?',
+        desc: 'Show a concrete good example AND a bad one. This calibrates quality, format, and depth far more effectively than describing it.',
+        example: 'Good: "Source: logs-of-node-agent.txt \u2014 Quote: not authorized on admin to execute command { serverStatus: 1 }"',
+        bad: '"There\u2019s an authorization error in the log." (no quote, no source)'
+      }, {
+        num: 4, tag: '<reasoning>', color: '#6d28d9', bg: '#faf5ff', border: '#ddd6fe',
+        title: 'Reasoning',
+        question: 'How should I think about this?',
+        desc: 'Guard rails for the AI\u2019s thought process. Prevents the AI from skipping ahead, cherry-picking evidence, or fabricating conclusions.',
+        example: 'Cast a wide net. The goal isn\u2019t to diagnose yet \u2014 it\u2019s to surface every piece of evidence we might need. Step 3 will synthesize.',
+        bad: '(omitted \u2014 AI jumps to conclusions and cherry-picks supporting evidence)'
+      }, {
+        num: 5, tag: '<output_format>', color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4',
+        title: 'Output Format',
+        question: 'How should I structure my answer?',
+        desc: 'Explicit section headings and structure. Ensures consistent, scannable output that\u2019s easy to review and hand off.',
+        example: '=== A: ATTACHMENTS ===\n=== B: PUBLIC DOCS ===\n=== C: SOURCE CODE ===',
+        bad: '(omitted \u2014 AI outputs a wall of unstructured text)'
+      }].map(function (p) {
+    return /*#__PURE__*/React.createElement("div", {
+          key: p.num,
+          style: { background: p.bg, border: '1px solid ' + p.border, borderRadius: 12, borderLeft: '5px solid ' + p.color, overflow: 'hidden' }
+        },
+          /*#__PURE__*/React.createElement("div", {
+            style: { padding: '16px 20px' }
+          },
+            /*#__PURE__*/React.createElement("div", {
+              style: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }
+            },
+              /*#__PURE__*/React.createElement("div", {
+                style: { width: 28, height: 28, borderRadius: '50%', background: p.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }
+              }, p.num),
+              /*#__PURE__*/React.createElement("div", {
+                style: { fontSize: 16, fontWeight: 700, color: '#1f2328' }
+              }, p.title),
+              /*#__PURE__*/React.createElement("code", {
+                style: { fontSize: 11, color: p.color, background: '#fff', padding: '2px 8px', borderRadius: 4, border: '1px solid ' + p.border, marginLeft: 'auto' }
+              }, p.tag)),
+            /*#__PURE__*/React.createElement("div", {
+              style: { fontSize: 13, color: '#6d28d9', fontWeight: 600, fontStyle: 'italic', marginBottom: 6 }
+            }, '"' + p.question + '"'),
+            /*#__PURE__*/React.createElement("div", {
+              style: { fontSize: 13, color: '#475569', lineHeight: 1.6, marginBottom: 12 }
+            }, p.desc),
+            /*#__PURE__*/React.createElement("div", {
+              style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }
+            },
+              /*#__PURE__*/React.createElement("div", {
+                style: { padding: '10px 12px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8 }
+              },
+                /*#__PURE__*/React.createElement("div", {
+                  style: { fontSize: 9, fontWeight: 700, color: '#15803d', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }
+                }, "\u2713 Good"),
+                /*#__PURE__*/React.createElement("div", {
+                  style: { fontSize: 11, color: '#334155', lineHeight: 1.5, fontFamily: 'ui-monospace, monospace', whiteSpace: 'pre-wrap' }
+                }, p.example)),
+              /*#__PURE__*/React.createElement("div", {
+                style: { padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }
+              },
+                /*#__PURE__*/React.createElement("div", {
+                  style: { fontSize: 9, fontWeight: 700, color: '#dc2626', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }
+                }, "\u2717 Bad"),
+                /*#__PURE__*/React.createElement("div", {
+                  style: { fontSize: 11, color: '#334155', lineHeight: 1.5, fontFamily: 'ui-monospace, monospace', whiteSpace: 'pre-wrap' }
+                }, p.bad)))));
+      }),
+      /*#__PURE__*/React.createElement("div", {
+        style: { marginTop: 8, padding: '14px 18px', background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: 10, textAlign: 'center' }
+      },
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 13, color: '#475569', lineHeight: 1.6 }
+        }, "Every step in this workshop uses these 5 pillars. The ", /*#__PURE__*/React.createElement("strong", null, "Light"), " prompt tab shows the scaffold with blanks for you to fill. The ", /*#__PURE__*/React.createElement("strong", null, "Complete"), " prompt tab shows the fully-written version."),
+        /*#__PURE__*/React.createElement("div", {
+          style: { marginTop: 8, fontSize: 12, color: '#94a3b8' }
+        }, "Tip: start by editing the Light prompt. See what the AI produces. Then compare with the Complete version.")))
+  ) : /*#__PURE__*/React.createElement(React.Fragment, null, activeStage === 'triage' ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
     className: "section-label"
   }, "Customer Message", /*#__PURE__*/React.createElement("span", { style: { marginLeft: 8, fontSize: 11, fontWeight: 500, color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: 4 } }, "MongoDB Atlas Integration")), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -3220,7 +3338,7 @@ function App() {
 
     /*#__PURE__*/React.createElement("text", { x: 170, y: 78, textAnchor: "middle", fontSize: 6.5, fill: "#94a3b8", fontStyle: "italic" },
       "Only one node runs a given cluster check \u2014 the others don\u2019t have its data")
-  ))), activeStageObj && function () {
+  ))), activeStageObj && activeStageObj.id !== 'pillars' && function () {
     var stage = activeStageObj;
     var stageIndex = STAGES.indexOf(stage);
     var atts = STAGE_ATTACHMENTS[stage.id];
@@ -3295,13 +3413,13 @@ function App() {
           return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, stage.id + '_hyp', !prev[stage.id + '_hyp']));
         });
       },
-      style: {
+        style: {
         display: 'flex', alignItems: 'center', gap: 6, width: '100%',
         border: '1px solid #e2e8f0', borderRadius: 8, padding: '7px 12px',
         background: '#f8fafc', cursor: 'pointer', fontSize: 12,
         fontWeight: 600, color: '#64748b', transition: 'all 0.15s'
       }
-    }, /*#__PURE__*/React.createElement(Ic, {
+      }, /*#__PURE__*/React.createElement(Ic, {
       n: answerOpen[stage.id + '_hyp'] ? 'ChevronDown' : 'ChevronRight',
       size: 12
     }), "Hypothesis"), answerOpen[stage.id + '_hyp'] && /*#__PURE__*/React.createElement("div", {
@@ -3438,6 +3556,17 @@ function App() {
           style: { fontSize: 13, color: '#334155', lineHeight: 1.6 }
         }, "You are a TSE investigating a DBM MongoDB ticket. Customer reports a Python TypeError in prod that doesn\u2019t appear in UAT.")),
       /*#__PURE__*/React.createElement("div", {
+        style: { borderRadius: 10, overflow: 'hidden', border: '1px solid #e2e8f0', position: 'relative' }
+      },
+        /*#__PURE__*/React.createElement("img", {
+          src: "https://images.unsplash.com/photo-1466637574441-749b8f19452f?w=800&h=300&fit=crop&crop=center",
+          alt: "Cooking ingredients laid out on a table",
+          style: { width: '100%', height: 160, objectFit: 'cover', display: 'block' }
+        }),
+        /*#__PURE__*/React.createElement("div", {
+          style: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: '8px 14px', background: 'linear-gradient(transparent, rgba(0,0,0,0.7))', color: '#fff', fontSize: 12, fontStyle: 'italic', lineHeight: 1.4 }
+        }, "Step 2 is like mise en place \u2014 lay out every ingredient before you start cooking. Gather all the evidence first, don\u2019t interpret yet.")),
+      /*#__PURE__*/React.createElement("div", {
         style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }
       },
         /*#__PURE__*/React.createElement("div", {
@@ -3526,11 +3655,7 @@ function App() {
           /*#__PURE__*/React.createElement("div", {
             style: { fontSize: 11, color: '#64748b', lineHeight: 1.5 }
           }, "This satisfies requirements for DBM MongoDB monitoring as per documentation."),
-          /*#__PURE__*/React.createElement("div", {
-            style: { marginTop: 'auto', padding: '6px 10px', background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 6, fontSize: 11, color: '#92400e', lineHeight: 1.4 }
-          },
-            /*#__PURE__*/React.createElement("strong", null, "Eng flag: "),
-            "None not guarded \u2014 OperationFailure silently becomes TypeError")))
+          ))
     ) : stage.id === 'escalation' ? /*#__PURE__*/React.createElement("div", {
       style: { display: 'flex', flexDirection: 'column', gap: 12 }
     },
@@ -3712,6 +3837,30 @@ function App() {
       n: "Copy",
       size: 11
     }), " Copy"))))), stage.id === 'reproduction' && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 12, padding: '10px 14px', background: '#f0f9ff',
+        border: '1px solid #bae6fd', borderRadius: 8,
+        display: 'flex', alignItems: 'center', gap: 10
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        width: 24, height: 24, borderRadius: 6, background: '#e0f2fe',
+        border: '1.5px solid #38bdf8', display: 'flex', alignItems: 'center',
+        justifyContent: 'center', flexShrink: 0
+      }
+    }, /*#__PURE__*/React.createElement(Ic, { n: "FileDown", size: 12, color: "#0284c7" })),
+      /*#__PURE__*/React.createElement("div", { style: { flex: 1 } },
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 11, fontWeight: 700, color: '#0369a1', marginBottom: 2 }
+        }, "REPRODUCE SCRIPT"),
+        /*#__PURE__*/React.createElement("div", {
+          style: { fontSize: 11, color: '#475569', lineHeight: 1.4 }
+        }, "Download the self-contained Docker reproduction script: ",
+          /*#__PURE__*/React.createElement("a", {
+            href: "https://drive.google.com/drive/folders/1tvmEbOxSD7kJ0XlVGoUGHAfjQiVXXRef",
+            target: "_blank", rel: "noopener noreferrer",
+            style: { color: '#0284c7', fontWeight: 600, textDecoration: 'underline' }
+          }, "Google Drive folder"), "."))), stage.id === 'reproduction' && /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 12, padding: '10px 14px', background: '#fffbeb',
         border: '1px solid #fde68a', borderRadius: 8,
